@@ -752,3 +752,109 @@ describe('Phase 1 — Authentication, Cross-User Isolation, Sync & Founder Migra
     await db.close();
   });
 });
+
+describe('Phase 2 — Personalised Onboarding & Programme Recommender', () => {
+  it('generates distinct conservative programmes for different goals, experience levels, and equipment without fabricating weights', async () => {
+    const { generatePersonalisedProgramme } = await import('./programmeRecommender');
+    const baseDraft = {
+      currentStep: 6,
+      primaryGoal: 'fat_loss' as const,
+      secondaryGoals: ['consistency' as const],
+      experienceLevel: 'complete_beginner' as const,
+      ageRange: '25-30',
+      environment: 'bodyweight' as const,
+      availableEquipmentCategories: ['bodyweight' as const],
+      preferredDays: [1, 3, 5] as Array<0 | 1 | 2 | 3 | 4 | 5 | 6>,
+      preferredDurationMin: 30,
+      preferredModalities: ['bodyweight' as const],
+      cardioPreference: 'walking_only' as const,
+      consistencyChallenge: 'Time',
+      dietaryPreference: 'Vegetarian',
+      limitations: ['none' as const],
+      units: 'metric' as const,
+      timezone: 'Asia/Kolkata',
+      language: 'en-IN' as const,
+      updatedAt: '2026-12-28T15:00:00Z',
+    };
+
+    const beginnerPlan = generatePersonalisedProgramme(baseDraft);
+    expect(beginnerPlan.weeklySetsPerExercise).toBe(2);
+    expect(beginnerPlan.templates).toHaveLength(3);
+    for (const tpl of beginnerPlan.templates) {
+      for (const ex of tpl.exercises) {
+        expect(ex.suggestedWeightKg).toBeNull();
+      }
+    }
+
+    const intermediateDbPlan = generatePersonalisedProgramme({
+      ...baseDraft,
+      primaryGoal: 'muscle_development',
+      experienceLevel: 'intermediate',
+      environment: 'dumbbells_only',
+      availableEquipmentCategories: ['dumbbell'],
+      preferredDays: [1, 2, 4, 5],
+      preferredDurationMin: 60,
+    });
+    expect(intermediateDbPlan.weeklySetsPerExercise).toBe(3);
+    expect(intermediateDbPlan.templates).toHaveLength(4);
+    expect(intermediateDbPlan.programmeName).not.toBe(beginnerPlan.programmeName);
+  });
+
+  it('filters exercises for joint limitations, adds medical referral on concerning symptoms, and isolates new users from founder programme', async () => {
+    const {
+      generatePersonalisedProgramme,
+      logActivationEvent,
+      saveIsolatedUserProgramme,
+    } = await import('./programmeRecommender');
+    const { SEED_EXERCISES } = await import('../data/exercises');
+
+    const cautiousPlan = generatePersonalisedProgramme({
+      currentStep: 6,
+      primaryGoal: 'general_fitness',
+      secondaryGoals: [],
+      experienceLevel: 'intermediate',
+      ageRange: '30-35',
+      environment: 'commercial_gym',
+      availableEquipmentCategories: ['machine', 'dumbbell', 'cable'],
+      preferredDays: [1, 3, 5],
+      preferredDurationMin: 45,
+      preferredModalities: ['machine'],
+      cardioPreference: 'minimal',
+      consistencyChallenge: 'Recovery',
+      dietaryPreference: 'Mixed',
+      limitations: ['knee_sensitivity', 'concerning_symptoms'],
+      units: 'metric',
+      timezone: 'Asia/Kolkata',
+      language: 'en-IN',
+      updatedAt: '2026-12-28T15:00:00Z',
+    });
+
+    expect(cautiousPlan.weeklySetsPerExercise).toBe(2);
+    expect(cautiousPlan.safetyGuidance.some((s) => s.includes('physician'))).toBe(true);
+
+    const exMap = new Map(SEED_EXERCISES.map((e) => [e.id, e]));
+    for (const tpl of cautiousPlan.templates) {
+      for (const item of tpl.exercises) {
+        expect(exMap.get(item.exerciseId)?.movementPattern).not.toBe('knee_dominant');
+      }
+    }
+
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+    await seedDatabaseIfEmpty(db);
+
+    const newProgId = await saveIsolatedUserProgramme(
+      { userId: 'newuser-99', plan: cautiousPlan },
+      db
+    );
+    expect(newProgId).toContain('newuser-99');
+    const settings = await db.userSettings.toCollection().first();
+    expect(settings?.activeProgrammeId).toBe(newProgId);
+    expect(settings?.activeProgrammeId).not.toBe('prog-month-01');
+
+    await logActivationEvent('onboarding_completed', { goal: 'general_fitness' }, db);
+    expect(await db.productMetricEvents.count()).toBe(1);
+    await db.close();
+  });
+});

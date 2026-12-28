@@ -45,6 +45,7 @@ import { ExerciseDetailSheet } from '../workout/ExerciseDetailSheet';
 import { AuthModal } from '../auth/AuthModal';
 import { FounderMigrationModal } from '../auth/FounderMigrationModal';
 import { PrivacyAndLegalModal } from '../auth/PrivacyAndLegalModal';
+import { ProgressiveOnboardingModal } from '../common/ProgressiveOnboardingModal';
 import type { AuthSession } from '../../types/auth';
 import { enterGuestMode, getActiveSession } from '../../utils/authEngine';
 import { getLastSuccessfulSyncAt } from '../../utils/syncEngine';
@@ -69,6 +70,7 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showMigrationModal, setShowMigrationModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showGuidedOnboarding, setShowGuidedOnboarding] = useState(false);
   const [authSession, setAuthSession] = useState<AuthSession | null>(
     () => getActiveSession() ?? enterGuestMode()
   );
@@ -453,8 +455,15 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
               </label>
             </div>
             <p className="text-xs text-[var(--vf-text-muted)]">
-              Gym: {profile.gymName} • Diet: {profile.diet} • Supplements: {profile.supplements}
+              Gym: {profile.gymName} • Diet: {profile.diet} • Supplements: {profile.supplements} • Timezone: {profile.timezone}
             </p>
+            <button
+              type="button"
+              onClick={() => setShowGuidedOnboarding(true)}
+              className="w-full min-h-[44px] rounded-xl border border-emerald-500/40 text-emerald-300 text-xs font-semibold"
+            >
+              Edit Goals, Equipment & Guided Onboarding
+            </button>
           </div>
 
           <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-3">
@@ -944,6 +953,20 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
         open={showPrivacyModal}
         onClose={() => setShowPrivacyModal(false)}
       />
+
+      {profile && (
+        <ProgressiveOnboardingModal
+          open={showGuidedOnboarding}
+          profile={profile}
+          userId={authSession?.user.id || 'user-local'}
+          preserveExistingProgramme={profile.id === 'profile-vishal'}
+          onClose={() => setShowGuidedOnboarding(false)}
+          onCompleted={() => {
+            setShowGuidedOnboarding(false);
+            notify('Updated personalised preferences.');
+          }}
+        />
+      )}
     </div>
   );
 };

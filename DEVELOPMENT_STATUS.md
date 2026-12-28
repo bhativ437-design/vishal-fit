@@ -58,5 +58,6 @@ All future phases follow the **Personall Fitness Master Product Development Rule
 | --- | --- | --- | --- | --- |
 | Baseline | Personall Fitness Stage A/B/C Upgrade | Complete | `8f2f4f62` | Deployed to GitHub Pages; all 19 unit tests + 2 E2E suites green. |
 | Governance | Master Product Development Rules & `DEVELOPMENT_STATUS.md` | Complete | `a93c57d6` | Rules acknowledged and central status file created. |
-| Phase 0 | Product Audit & Competitive Intelligence | Complete | Pending push | 30-area audit, 21-competitor matrix, pain points, positioning, backlog, and roadmap. |
-| Phase 1 | Secure Authentication & Multi-User Foundation | Complete | Pending push | Dexie v6, Auth UI (10 screens), Founder Migration, Roles, Supabase RLS SQL, Sync Outbox, CSP, Draft Privacy/Terms; 22/22 unit tests + Chromium/WebKit E2E passed. |
+| Phase 0 | Product Audit & Competitive Intelligence | Complete | `3f527ae3` | 30-area audit, 21-competitor matrix, pain points, positioning, backlog, and roadmap. |
+| Phase 1 | Secure Authentication & Multi-User Foundation | Complete | `3f527ae3` | Dexie v6, Auth UI (10 screens), Founder Migration, Roles, Supabase RLS SQL, Sync Outbox, CSP, Draft Privacy/Terms. |
+| Phase 2 | Personalised Onboarding & User Intelligence | Complete | Pending push | 6-stage/19-item progressive onboarding, 9 goals, 4 experience levels, 6 environments, deterministic programme recommender, safety/medical guidance, isolated user programmes; 24/24 unit tests + E2E green. |

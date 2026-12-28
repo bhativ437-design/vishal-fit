@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { db } from '../../db/database';
 import type { UserProfile } from '../../types/fitness';
 import { getKolkataTodayStr } from '../../utils/date';
+import { ProgressiveOnboardingModal } from './ProgressiveOnboardingModal';
 
 interface Props {
   profile: UserProfile;
@@ -21,6 +22,7 @@ export const OnboardingModal: React.FC<Props> = ({ profile, onComplete }) => {
   );
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showGuided, setShowGuided] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,8 +178,27 @@ export const OnboardingModal: React.FC<Props> = ({ profile, onComplete }) => {
           >
             {saving ? 'Saving...' : 'Save & Enter Personall Fitness'}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowGuided(true)}
+            className="w-full min-h-[44px] rounded-xl border border-[var(--vf-border)] text-xs font-semibold text-emerald-400"
+          >
+            Or Use 6-Stage Guided Personalisation (Skip Optional Steps)
+          </button>
         </form>
       </div>
+
+      <ProgressiveOnboardingModal
+        open={showGuided}
+        profile={profile}
+        preserveExistingProgramme={profile.id === 'profile-vishal'}
+        onClose={() => setShowGuided(false)}
+        onCompleted={() => {
+          setShowGuided(false);
+          onComplete();
+        }}
+      />
     </div>
   );
 };
