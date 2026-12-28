@@ -962,3 +962,47 @@ describe('Phase 4 — Adaptive Training Intelligence', () => {
     expect(custom.exercises.length).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('Phase 5 — Local Coach Intents & Personall Fitness Passport', () => {
+  it('handles adapt, cardio, weekly review, and next block intents locally', async () => {
+    const { SEED_EXERCISES, SEED_ALTERNATIVES } = await import('../data/exercises');
+    const { SEED_EQUIPMENT } = await import('../data/seedData');
+    const { runLocalSmartCoach } = await import('./coachEngine');
+
+    const ctx = {
+      todayTemplate: SEED_TEMPLATES[0],
+      exercises: SEED_EXERCISES,
+      equipment: SEED_EQUIPMENT,
+      preferences: [],
+      alternatives: SEED_ALTERNATIVES,
+      sessions: [],
+      setLogs: [],
+      measurements: [],
+      missedLogs: [],
+      prs: [],
+    };
+
+    expect(runLocalSmartCoach('Adapt today because I feel tired', ctx).intent).toBe('adapt_workout');
+    expect(runLocalSmartCoach('Review my cardio plan', ctx).intent).toBe('cardio_review');
+    expect(runLocalSmartCoach('Show my weekly review', ctx).intent).toBe('weekly_review');
+    expect(runLocalSmartCoach('Generate my next block', ctx).intent).toBe('next_block');
+  });
+
+  it('builds Fitness Passport excluding sensitive identifiers by default', async () => {
+    const { buildFitnessPassport, formatPassportAsText } = await import('./fitnessPassport');
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+    await seedDatabaseIfEmpty(db);
+
+    const passport = await buildFitnessPassport(['goals', 'profile', 'programme'], false, db);
+    expect(passport.sensitiveFieldsExcludedByDefault).toBe(true);
+    const prof = passport.sections.profile as Record<string, unknown>;
+    expect(prof.name).toBeUndefined();
+
+    const text = formatPassportAsText(passport);
+    expect(text).toContain('PERSONALL FITNESS PASSPORT');
+    expect(text).toContain('Sensitive fields excluded: Yes');
+    await db.close();
+  });
+});

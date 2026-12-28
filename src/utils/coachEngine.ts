@@ -226,7 +226,50 @@ export function runLocalSmartCoach(
     };
   }
 
-  // 7. Unsupported / complex query -> explicit Ask ChatGPT handoff
+  // 7. Adapt today's workout
+  if (q.includes('adapt') || q.includes('tired') || q.includes('crowded')) {
+    return {
+      intent: 'adapt_workout',
+      message:
+        'Open Workout → Adapt Workout to choose a goal (Less Time, Gym Crowded, Tired, Easier Exercises, or Muscle Focus) and preview changes before applying—completed sets stay untouched.',
+      reasoning: 'Uses local deterministic adaptationEngine rules without overwriting completed sets.',
+      handoffRecommended: false,
+    };
+  }
+
+  // 8. Review cardio
+  if (q.includes('cardio') || q.includes('treadmill') || q.includes('cycling')) {
+    const tpl = ctx.todayTemplate;
+    const plannedMin = tpl
+      ? tpl.cardio.preWeightsCyclingMin +
+        tpl.cardio.postWeightsCyclingMin +
+        tpl.cardio.postWeightsTreadmillMin
+      : 0;
+    return {
+      intent: 'cardio_review',
+      message: tpl
+        ? `Today's template schedules ${tpl.cardio.preWeightsCyclingMin}m pre-weights cycling + ${tpl.cardio.postWeightsCyclingMin}m post-cycling + ${tpl.cardio.postWeightsTreadmillMin}m treadmill (${plannedMin}m total) at conversational intensity.`
+        : 'Today is a rest day—optional light walking or mobility is supported without affecting weekday attendance.',
+      reasoning: 'Loaded from active WorkoutTemplate cardio schedule.',
+      handoffRecommended: false,
+    };
+  }
+
+  // 9. Weekly review & next training block
+  if (q.includes('weekly') || q.includes('next block') || q.includes('next month')) {
+    const completed = ctx.sessions.filter((s) => s.status === 'completed' && !s.isRestDayActivity).length;
+    return {
+      intent: q.includes('next') ? 'next_block' : 'weekly_review',
+      message:
+        q.includes('next')
+          ? `After completing your current 4-week block (${completed} sessions logged), open Coach → Weekly Review & Next Block to generate your next progressive 4-week block.`
+          : `You have ${completed} completed resistance sessions and ${ctx.missedLogs.length} logged missed days. Open Coach → Weekly Review for your full 7-day breakdown.`,
+      reasoning: 'Derived from local WorkoutSession and MissedWorkoutLog records.',
+      handoffRecommended: false,
+    };
+  }
+
+  // 10. Unsupported / complex query -> explicit Ask ChatGPT handoff
   return {
     intent: 'unsupported_handoff',
     message:
