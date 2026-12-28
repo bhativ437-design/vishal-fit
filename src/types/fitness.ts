@@ -1,0 +1,349 @@
+export type WeightMethod =
+  | 'dumbbell_per_hand'
+  | 'barbell_total'
+  | 'plate_added'
+  | 'machine_stack'
+  | 'bodyweight'
+  | 'assistance_weight'
+  | 'timed';
+
+export type EquipmentStatus = 'confirmed' | 'unconfirmed' | 'unavailable';
+
+export type WorkoutMode = 'full' | 'compact' | 'express' | 'minimum';
+
+export type DayOfWeek = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0=Sun .. 6=Sat
+
+export type MuscleGroup =
+  | 'Chest'
+  | 'Back'
+  | 'Shoulders'
+  | 'Biceps'
+  | 'Triceps'
+  | 'Quadriceps'
+  | 'Hamstrings'
+  | 'Glutes'
+  | 'Calves'
+  | 'Core'
+  | 'Full Body';
+
+export type ExerciseDifficulty = 'easy' | 'moderate' | 'hard' | 'very_hard';
+export type FormConfidence = 'solid' | 'learning' | 'unsure' | 'poor';
+
+export type MissedReason =
+  | 'Lack of motivation'
+  | 'Work commitments'
+  | 'Low energy'
+  | 'Poor sleep'
+  | 'Gym crowding'
+  | 'Soreness'
+  | 'Insufficient time'
+  | 'Other';
+
+export interface BaseEntity {
+  id: string;
+  createdAt: string; // ISO-8601
+  updatedAt: string; // ISO-8601
+}
+
+export interface UserProfile extends BaseEntity {
+  name: string;
+  gender: string;
+  ageRange: string;
+  exactAge: number | null;
+  heightRange: string;
+  exactHeightCm: number | null;
+  currentWeightRange: string;
+  exactCurrentWeightKg: number | null;
+  exactWaistCm: number | null;
+  targetWeightMinKg: number;
+  targetWeightMaxKg: number;
+  primaryGoal: string;
+  secondaryGoals: string[];
+  experience: string;
+  gymName: string;
+  device: string;
+  timezone: string;
+  gymDays: string[];
+  restDays: string[];
+  preferredDurationMin: string;
+  preferredGymTime: string;
+  gymClosingTime: string;
+  diet: string;
+  supplements: string;
+  nutritionPreference: string;
+  majorChallenge: string;
+  additionalChallenges: string[];
+  onboardingCompleted: boolean;
+}
+
+export interface UserSettings extends BaseEntity {
+  theme: 'dark' | 'light';
+  weightIncrementDumbbellKg: number;
+  weightIncrementBarbellKg: number;
+  weightIncrementMachineKg: number;
+  defaultRestCompoundSec: number;
+  defaultRestIsolationSec: number;
+  timerSoundEnabled: boolean;
+  timerHapticsEnabled: boolean;
+  stepTarget: number;
+  activeProgrammeId: string;
+}
+
+export interface Equipment extends BaseEntity {
+  name: string;
+  category: 'machine' | 'free_weight' | 'cable' | 'bench' | 'cardio';
+  status: EquipmentStatus;
+  notes?: string;
+}
+
+export interface Exercise extends BaseEntity {
+  name: string;
+  primaryMuscle: MuscleGroup;
+  secondaryMuscles: MuscleGroup[];
+  difficulty: 'Beginner' | 'Intermediate';
+  requiredEquipmentIds: string[];
+  weightMethod: WeightMethod;
+  defaultRestSec: number;
+  isTimed?: boolean;
+  startingPosition: string;
+  machineAdjustment: string;
+  gripAndPosture: string;
+  executionSteps: string[];
+  breathing: string;
+  tempo: string;
+  commonMistakes: string[];
+  safetyConsiderations: string[];
+  videoUrl: string;
+  videoTitle: string;
+  videoAuthor: string;
+  diagramKey:
+    | 'press'
+    | 'incline_press'
+    | 'fly'
+    | 'shoulder_press'
+    | 'lateral_raise'
+    | 'pushdown'
+    | 'pulldown'
+    | 'row'
+    | 'curl'
+    | 'leg_press'
+    | 'leg_extension'
+    | 'leg_curl'
+    | 'glute_bridge'
+    | 'calf_raise'
+    | 'carry';
+}
+
+export interface ExerciseAlternative extends BaseEntity {
+  exerciseId: string;
+  alternativeExerciseId: string;
+  reason: string;
+}
+
+export interface TemplateExerciseTarget {
+  exerciseId: string;
+  order: number;
+  targetSets: number;
+  targetRepsMin: number;
+  targetRepsMax: number;
+  targetDurationSec?: number;
+  suggestedWeightKg: number | null;
+  weightNote?: string;
+  weightMethod: WeightMethod;
+  preserveWeek1Sets?: boolean;
+}
+
+export interface CardioPlan {
+  preWeightsCyclingMin: number;
+  postWeightsCyclingMin: number;
+  postWeightsTreadmillMin: number;
+}
+
+export interface WorkoutTemplate extends BaseEntity {
+  programmeId: string;
+  dayOfWeek: DayOfWeek; // 1=Mon .. 5=Fri
+  dayLabel: string;
+  title: string;
+  focusMuscles: string;
+  estimatedDurationMin: number;
+  warmupInstructions: string;
+  exercises: TemplateExerciseTarget[];
+  cardio: CardioPlan;
+}
+
+export interface ProgrammeWeek extends BaseEntity {
+  programmeId: string;
+  weekNumber: number;
+  title: string;
+  workingSetOverride: number | null;
+  targetRirLabel: string;
+  allowFailure: boolean;
+  weeklyPostCardioTargetMin: number;
+  treadmillSpeedRangeKmh: [number, number];
+  treadmillInclineRangePct: [number, number];
+  guidanceNotes: string;
+}
+
+export interface Programme extends BaseEntity {
+  name: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  durationWeeks: number;
+  totalScheduledWorkouts: number;
+  status: 'active' | 'archived' | 'completed';
+  description: string;
+}
+
+export interface WorkoutSession extends BaseEntity {
+  programmeId: string;
+  templateId: string;
+  scheduledDate: string; // YYYY-MM-DD
+  startedAt: string; // ISO-8601
+  pausedAt: string | null;
+  accumulatedPauseSec: number;
+  finishedAt: string | null;
+  status: 'in_progress' | 'paused' | 'completed' | 'abandoned';
+  mode: WorkoutMode;
+  weekNumber: number;
+  title: string;
+  isRestDayActivity?: boolean;
+  restDayActivityNote?: string;
+  rescheduledFromDate?: string;
+  notes?: string;
+}
+
+export interface ExerciseSession extends BaseEntity {
+  workoutSessionId: string;
+  exerciseId: string;
+  exerciseNameSnapshot: string;
+  order: number;
+  targetSets: number;
+  targetRepsMin: number;
+  targetRepsMax: number;
+  targetDurationSec?: number;
+  suggestedWeightKg: number | null;
+  weightMethod: WeightMethod;
+  skipped: boolean;
+  replacedFromExerciseId?: string;
+  difficulty?: ExerciseDifficulty;
+  formConfidence?: FormConfidence;
+  notes?: string;
+}
+
+export interface SetLog extends BaseEntity {
+  workoutSessionId: string;
+  exerciseSessionId: string;
+  exerciseId: string;
+  setNumber: number;
+  weightKg: number;
+  weightMethod: WeightMethod;
+  reps: number;
+  durationSec?: number;
+  rir: number; // 0..5
+  completed: boolean;
+  completedAt: string;
+}
+
+export interface CardioLog extends BaseEntity {
+  workoutSessionId: string;
+  modality: 'treadmill' | 'cycling';
+  phase: 'pre_weights' | 'post_weights' | 'rest_day';
+  plannedDurationMin: number;
+  actualDurationMin: number;
+  speedKmh?: number;
+  inclinePct?: number;
+  distanceKm?: number;
+  resistanceLevel?: number;
+  perceivedExertion: number; // 1..10
+  heartRateBpm?: number;
+  completed: boolean;
+}
+
+export interface BodyMeasurement extends BaseEntity {
+  date: string; // YYYY-MM-DD
+  weightKg?: number;
+  waistCm?: number;
+  chestCm?: number;
+  armCm?: number;
+  thighCm?: number;
+  restingHrBpm?: number;
+  sleepHours?: number;
+  steps?: number;
+  energyLevel?: number; // 1..5
+  notes?: string;
+}
+
+export interface ProgressPhoto extends BaseEntity {
+  date: string; // YYYY-MM-DD
+  pose: 'front' | 'side' | 'back';
+  dataUrl: string; // compressed JPEG data URL stored locally
+  notes?: string;
+}
+
+export interface DailyHabit extends BaseEntity {
+  title: string;
+  category: 'training' | 'nutrition' | 'recovery' | 'activity';
+  order: number;
+  active: boolean;
+}
+
+export interface HabitLog extends BaseEntity {
+  date: string; // YYYY-MM-DD
+  habitId: string;
+  completed: boolean;
+}
+
+export interface DailyCheckIn extends BaseEntity {
+  date: string; // YYYY-MM-DD
+  sleepHours: number;
+  sleepQuality: number; // 1..5
+  energy: number; // 1..5
+  motivation: number; // 1..5
+  stress: number; // 1..5
+  soreness: number; // 1..5
+  readiness: number; // 1..5
+  concerningSymptoms: boolean;
+  notes?: string;
+}
+
+export interface PersonalRecord extends BaseEntity {
+  exerciseId: string;
+  exerciseName: string;
+  recordType: 'max_weight' | 'max_reps_at_weight' | 'max_duration';
+  weightKg: number;
+  reps: number;
+  durationSec?: number;
+  achievedDate: string; // YYYY-MM-DD
+  workoutSessionId: string;
+}
+
+export interface ReminderSettings extends BaseEntity {
+  preferredGymTime: string; // HH:mm
+  workoutRemindersEnabled: boolean;
+  dailyCheckInReminderEnabled: boolean;
+  weeklyWeightReminderEnabled: boolean;
+  weeklyReviewReminderEnabled: boolean;
+  notificationPermission: 'default' | 'granted' | 'denied' | 'unsupported';
+}
+
+export interface ProgrammeReport extends BaseEntity {
+  programmeId: string;
+  generatedAt: string;
+  completedWorkouts: number;
+  totalScheduledWorkouts: number;
+  attendancePct: number;
+  totalResistanceSessions: number;
+  totalCardioMinutes: number;
+  totalWorkoutMinutes: number;
+  weightChangeKg: number | null;
+  waistChangeCm: number | null;
+}
+
+export interface MissedWorkoutLog extends BaseEntity {
+  programmeId: string;
+  scheduledDate: string; // YYYY-MM-DD
+  templateId: string;
+  reason: MissedReason;
+  notes?: string;
+  rescheduledToDate?: string; // YYYY-MM-DD
+}

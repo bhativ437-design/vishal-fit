@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --vf-bg: #f4f6f8;
+    --vf-surface: #ffffff;
+    --vf-surface-elevated: #eef2f5;
+    --vf-border: #dce3ea;
+    --vf-text: #0b1116;
+    --vf-text-muted: #52606d;
+    --vf-accent: #10b981;
+    --vf-accent-strong: #059669;
+  }
+
+  .dark {
+    --vf-bg: #0a0d0f;
+    --vf-surface: #12171b;
+    --vf-surface-elevated: #1a2127;
+    --vf-border: #252f38;
+    --vf-text: #f5f7fa;
+    --vf-text-muted: #93a1b0;
+    --vf-accent: #10b981;
+    --vf-accent-strong: #34d399;
+  }
+
+  html,
+  body {
+    background-color: var(--vf-bg);
+    color: var(--vf-text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  /* Prevent iOS Safari auto-zoom on input focus by ensuring >=16px font size */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top, 0px), 12px);
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+}
+
+.pb-nav-safe {
+  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 12px) + 76px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "programme": {
+    "name": "Month 02 — Strength & Consistency",
+    "startDate": "2027-01-25",
+    "durationWeeks": 4,
+    "description": "Sample Month 02 programme compatible with VISHAL FIT JSON importer."
+  },
+  "weeks": [
+    {
+      "weekNumber": 1,
+      "title": "Week 1 — Acclimation",
+      "workingSetOverride": null,
+      "targetRirLabel": "2–3 RIR",
+      "allowFailure": false,
+      "weeklyPostCardioTargetMin": 150,
+      "treadmillSpeedRangeKmh": [4.0, 5.0],
+      "treadmillInclineRangePct": [2, 5],
+      "guidanceNotes": "Maintain clean technique and steady progression."
+    }
+  ],
+  "templates": [
+    {
+      "dayOfWeek": 1,
+      "dayLabel": "Monday",
+      "title": "Push — Chest, Shoulders & Triceps",
+      "focusMuscles": "Chest, Shoulders, Triceps",
+      "estimatedDurationMin": 68,
+      "warmupInstructions": "5 min easy cycling + shoulder mobility.",
+      "exercises": [
+        {
+          "exerciseId": "ex-flat-db-press",
+          "order": 1,
+          "targetSets": 3,
+          "targetRepsMin": 8,
+          "targetRepsMax": 12,
+          "suggestedWeightKg": 12.5,
+          "weightMethod": "dumbbell_per_hand"
+        }
+      ],
+      "cardio": {
+        "preWeightsCyclingMin": 5,
+        "postWeightsCyclingMin": 10,
+        "postWeightsTreadmillMin": 15
+      }
+    }
+  ]
+}
