@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VISHAL FIT Workout Modification Schema v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "actionType",
+    "targetProgrammeId",
+    "proposedChanges",
+    "reason",
+    "effectiveDate",
+    "scope"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "actionType": {
+      "enum": [
+        "replace_exercise",
+        "reorder_exercise",
+        "add_exercise",
+        "remove_exercise",
+        "adjust_weight",
+        "change_reps",
+        "change_sets",
+        "change_rest",
+        "change_cardio",
+        "reschedule_workout",
+        "update_weekly_split",
+        "create_new_programme"
+      ]
+    },
+    "targetProgrammeId": { "type": "string" },
+    "targetWorkoutId": { "type": "string" },
+    "targetExerciseId": { "type": "string" },
+    "proposedChanges": { "type": "object" },
+    "reason": { "type": "string" },
+    "effectiveDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "scope": { "enum": ["today", "remainder", "permanent"] }
+  }
+}

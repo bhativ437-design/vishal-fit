@@ -12,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   SkipForward,
+  Sliders,
   Sparkles,
   Trophy,
 } from 'lucide-react';
@@ -21,11 +22,14 @@ import type {
   ExerciseDifficulty,
   ExerciseSession,
   FormConfidence,
+  ReplacementReason,
+  ReplacementScope,
   SetLog,
   WorkoutMode,
   WorkoutSession,
   WorkoutTemplate,
 } from '../../types/fitness';
+import type { AdaptationProposal } from '../../utils/adaptationEngine';
 import {
   getDayOfWeekFromStr,
   getKolkataTodayStr,
@@ -36,12 +40,15 @@ import {
   evaluateDoubleProgression,
   getSmallestIncrement,
 } from '../../utils/progression';
+import { buildPostWorkoutReview, type PostWorkoutReview } from '../../utils/reviews';
 import {
   buildWorkoutPlanForMode,
   WORKOUT_MODE_META,
 } from '../../utils/workoutModes';
+import { AdaptWorkoutModal } from './AdaptWorkoutModal';
 import { CardioCoach } from './CardioCoach';
 import { ExerciseDetailSheet } from './ExerciseDetailSheet';
+import { ReplaceExerciseModal } from './ReplaceExerciseModal';
 import { RestTimerBar } from './RestTimerBar';
 
 const TIMER_STORAGE_KEY = 'vishal_fit_rest_timer_v1';
@@ -81,6 +88,7 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
   const exercises = useLiveQuery(() => db.exercises.toArray(), []);
   const equipmentList = useLiveQuery(() => db.equipment.toArray(), []);
   const alternatives = useLiveQuery(() => db.exerciseAlternatives.toArray(), []);
+  const preferences = useLiveQuery(() => db.exercisePreferences.toArray(), []);
 
   const activeSession = useLiveQuery(
     () =>
@@ -96,6 +104,8 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
   );
   const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
   const [swapTarget, setSwapTarget] = useState<ExerciseSession | null>(null);
+  const [showAdaptModal, setShowAdaptModal] = useState(false);
+  const [postReview, setPostReview] = useState<PostWorkoutReview | null>(null);
   const [sessionElapsedSec, setSessionElapsedSec] = useState(0);
   const [restActivityNote, setRestActivityNote] = useState('');
   const [restActivityDuration, setRestActivityDuration] = useState('25');
@@ -408,6 +418,21 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
       }
     }
 
+    // Reset temporarily_occupied equipment back to confirmed on finish
+    await db.equipment
+      .filter((eq) => eq.status === 'temporarily_occupied')
+      .modify({ status: 'confirmed', updatedAt: now });
+
+    const updatedPrs = await db.personalRecords.toArray();
+    const review = buildPostWorkoutReview({
+      session: { ...activeSession, status: 'completed', finishedAt: now },
+      exerciseSessions: sessionExerciseSessions ?? [],
+      setLogs: sessionSetLogs ?? [],
+      allHistoricalSets: allCompletedSets ?? [],
+      cardioLogs: sessionCardioLogs ?? [],
+      prs: updatedPrs,
+    });
+    setPostReview(review);
     setActiveTimer(null);
   };
 
@@ -472,29 +497,112 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
     });
   };
 
-  const replaceExerciseInSession = async (
-    es: ExerciseSession,
-    replacement: Exercise
-  ) => {
+  const replaceExerciseInSession = async (params: {
+    es: ExerciseSession;
+    replacement: Exercise;
+    conservativeWeightKg: number | null;
+    reason: ReplacementReason;
+    customReason?: string;
+    scope: ReplacementScope;
+  }) => {
+    if (!activeSession || !activeProgramme) return;
+    const { es, replacement, conservativeWeightKg, reason, customReason, scope } = params;
     const now = new Date().toISOString();
-    await db.transaction('rw', [db.exerciseSessions, db.setLogs], async () => {
-      await db.exerciseSessions.update(es.id, {
-        exerciseId: replacement.id,
-        exerciseNameSnapshot: replacement.name,
-        weightMethod: replacement.weightMethod,
-        replacedFromExerciseId: es.exerciseId,
+
+    await db.transaction(
+      'rw',
+      [db.exerciseSessions, db.setLogs, db.exerciseSubstitutions, db.exerciseAlternatives, db.workoutTemplates],
+      async () => {
+        await db.exerciseSubstitutions.put({
+          id: `sub-${Date.now()}`,
+          workoutSessionId: activeSession.id,
+          programmeId: activeProgramme.id,
+          templateId: activeSession.templateId,
+          originalExerciseId: es.exerciseId,
+          replacementExerciseId: replacement.id,
+          scope,
+          reason,
+          customReason,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        if (scope === 'preferred_alt') {
+          await db.exerciseAlternatives.put({
+            id: `alt-user-${Date.now()}`,
+            exerciseId: es.exerciseId,
+            alternativeExerciseId: replacement.id,
+            reason: customReason || reason,
+            createdAt: now,
+            updatedAt: now,
+          });
+        } else {
+          await db.exerciseSessions.update(es.id, {
+            exerciseId: replacement.id,
+            exerciseNameSnapshot: replacement.name,
+            weightMethod: replacement.weightMethod,
+            replacedFromExerciseId: es.exerciseId,
+            suggestedWeightKg: conservativeWeightKg,
+            updatedAt: now,
+          });
+          await db.setLogs
+            .where('exerciseSessionId')
+            .equals(es.id)
+            .modify((s) => {
+              if (!s.completed) {
+                s.exerciseId = replacement.id;
+                s.weightMethod = replacement.weightMethod;
+                if (conservativeWeightKg != null) {
+                  s.weightKg = conservativeWeightKg;
+                }
+                s.updatedAt = now;
+              }
+            });
+
+          if (scope === 'permanent' || scope === 'remainder') {
+            const tpl = await db.workoutTemplates.get(activeSession.templateId);
+            if (tpl) {
+              await db.workoutTemplates.update(tpl.id, {
+                exercises: tpl.exercises.map((item) =>
+                  item.exerciseId === es.exerciseId
+                    ? {
+                        ...item,
+                        exerciseId: replacement.id,
+                        weightMethod: replacement.weightMethod,
+                        suggestedWeightKg: conservativeWeightKg,
+                      }
+                    : item
+                ),
+                updatedAt: now,
+              });
+            }
+          }
+        }
+      }
+    );
+    setSwapTarget(null);
+  };
+
+  const applyAdaptationProposal = async (proposal: AdaptationProposal) => {
+    if (!activeSession || !sessionExerciseSessions) return;
+    const now = new Date().toISOString();
+    const snapshot = JSON.stringify(sessionExerciseSessions);
+    await db.transaction('rw', [db.exerciseSessions, db.workoutRevisions], async () => {
+      await db.workoutRevisions.put({
+        id: `rev-${Date.now()}`,
+        workoutSessionId: activeSession.id,
+        templateId: activeSession.templateId,
+        summary: proposal.title,
+        previousSnapshotJson: snapshot,
+        appliedAt: now,
+        createdAt: now,
         updatedAt: now,
       });
-      await db.setLogs
-        .where('exerciseSessionId')
-        .equals(es.id)
-        .modify((s) => {
-          s.exerciseId = replacement.id;
-          s.weightMethod = replacement.weightMethod;
-          s.updatedAt = now;
-        });
+      await db.exerciseSessions.bulkPut(
+        proposal.proposedExercises.map((e) => ({ ...e, updatedAt: now }))
+      );
     });
-    setSwapTarget(null);
+    setShowAdaptModal(false);
   };
 
   const applyRecommendedWeight = async (
@@ -621,6 +729,16 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
           hapticsEnabled={settings?.timerHapticsEnabled ?? true}
           onUpdateTimer={setActiveTimer}
         />
+
+        {/* Live Adapt Today's Workout Bar */}
+        <button
+          type="button"
+          onClick={() => setShowAdaptModal(true)}
+          className="w-full min-h-[44px] rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-2"
+        >
+          <Sliders className="w-4 h-4" />
+          <span>Adapt Today&apos;s Workout (Less time, crowded gym, tired...)</span>
+        </button>
 
         {/* Exercises */}
         <div className="space-y-4">
@@ -883,8 +1001,21 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
                             </button>
                           </div>
 
-                          <div className="flex items-center justify-between text-[11px] text-[var(--vf-text-muted)] px-1">
-                            <span>kg • {es.weightMethod === 'timed' ? 'sec' : 'reps'}</span>
+                          <div className="flex items-center justify-between text-[11px] text-[var(--vf-text-muted)] px-1 gap-2">
+                            <select
+                              aria-label={`Set ${s.setNumber} type`}
+                              value={s.setType ?? 'working'}
+                              onChange={(e) =>
+                                updateSetField(s, {
+                                  setType: e.target.value as 'warmup' | 'working' | 'drop',
+                                })
+                              }
+                              className="rounded-lg border border-[var(--vf-border)] bg-[var(--vf-surface)] px-2 py-1 text-[11px]"
+                            >
+                              <option value="working">Working</option>
+                              <option value="warmup">Warm-up</option>
+                              <option value="drop">Drop Set</option>
+                            </select>
                             <label className="flex items-center gap-1.5">
                               <span>RIR:</span>
                               <select
@@ -1033,48 +1164,33 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
           />
         )}
 
-        {/* Replace Exercise Modal */}
-        {swapTarget && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-          >
-            <div className="w-full max-w-md rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-5 space-y-4">
-              <h3 className="text-lg font-bold">Replace {swapTarget.exerciseNameSnapshot}</h3>
-              <p className="text-xs text-[var(--vf-text-muted)]">
-                Only exercises using confirmed available equipment at your gym are shown.
-              </p>
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                {getAvailableAlternatives(swapTarget.exerciseId).map((alt) => (
-                  <button
-                    key={alt.id}
-                    type="button"
-                    onClick={() => replaceExerciseInSession(swapTarget, alt)}
-                    className="w-full min-h-[48px] text-left rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] px-4 py-2.5 flex items-center justify-between"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold">{alt.name}</p>
-                      <p className="text-xs text-[var(--vf-text-muted)]">{alt.primaryMuscle}</p>
-                    </div>
-                    <span className="text-xs font-bold text-emerald-400">Select</span>
-                  </button>
-                ))}
-                {getAvailableAlternatives(swapTarget.exerciseId).length === 0 && (
-                  <p className="text-xs text-[var(--vf-text-muted)]">
-                    No pre-mapped alternatives confirmed. You can confirm equipment in Profile → Gym Equipment.
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setSwapTarget(null)}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--vf-border)] font-semibold text-sm"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
+        {swapTarget && exerciseMap.get(swapTarget.exerciseId) && (
+          <ReplaceExerciseModal
+            exerciseSession={swapTarget}
+            originalExercise={exerciseMap.get(swapTarget.exerciseId)!}
+            currentSessionExerciseIds={sessionExerciseSessions.map((e) => e.exerciseId)}
+            allExercises={exercises ?? []}
+            equipmentList={equipmentList ?? []}
+            preferences={preferences ?? []}
+            alternatives={alternatives ?? []}
+            historicalSets={allCompletedSets ?? []}
+            onConfirmReplace={(p) =>
+              replaceExerciseInSession({ es: swapTarget, ...p })
+            }
+            onCancel={() => setSwapTarget(null)}
+          />
+        )}
+
+        {showAdaptModal && (
+          <AdaptWorkoutModal
+            currentExercises={sessionExerciseSessions}
+            completedSetLogs={sessionSetLogs ?? []}
+            allExercises={exercises ?? []}
+            equipmentList={equipmentList ?? []}
+            preferences={preferences ?? []}
+            onApply={applyAdaptationProposal}
+            onCancel={() => setShowAdaptModal(false)}
+          />
         )}
       </div>
     );
@@ -1085,6 +1201,43 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
 
   return (
     <div className="space-y-4 pb-nav-safe">
+      {postReview && (
+        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold uppercase tracking-wider text-emerald-400">
+              Workout Review • {postReview.completionPct}% Complete
+            </span>
+            <button
+              type="button"
+              onClick={() => setPostReview(null)}
+              className="text-[var(--vf-text-muted)] font-semibold"
+            >
+              Dismiss
+            </button>
+          </div>
+          <p className="text-sm font-bold">{postReview.title}</p>
+          <p className="text-[var(--vf-text-muted)]">
+            {postReview.durationMin} min • {postReview.workingSetsCompleted} working sets • {postReview.totalVolumeKg} kg volume • {postReview.cardioMinutes}m cardio
+          </p>
+          {postReview.improvedExercises.length > 0 && (
+            <p className="text-emerald-300">
+              Improved: {postReview.improvedExercises.join(', ')}
+            </p>
+          )}
+          {postReview.reviewResistanceExercises.length > 0 && (
+            <p className="text-amber-300">
+              Review load/form: {postReview.reviewResistanceExercises.join(', ')}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => navigator.clipboard?.writeText(postReview.summaryText)}
+            className="min-h-[36px] px-3 rounded-lg bg-emerald-500 text-black font-bold"
+          >
+            Copy Workout Summary
+          </button>
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <div>
           <p className="text-xs uppercase tracking-wider font-semibold text-emerald-400">

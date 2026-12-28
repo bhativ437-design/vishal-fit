@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   BarChart3,
-  CheckSquare,
+  Bot,
   Dumbbell,
   Home,
   RefreshCw,
@@ -10,8 +10,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
+import { CoachView } from './components/coach/CoachView';
 import { OnboardingModal } from './components/common/OnboardingModal';
-import { HabitsView } from './components/habits/HabitsView';
 import { HomeView } from './components/home/HomeView';
 import { ProfileView } from './components/profile/ProfileView';
 import { ProgressView } from './components/progress/ProgressView';
@@ -19,12 +19,15 @@ import { WorkoutView } from './components/workout/WorkoutView';
 import { db } from './db/database';
 import { seedDatabaseIfEmpty } from './db/seed';
 
-type TabKey = 'home' | 'workout' | 'progress' | 'habits' | 'profile';
+export type TabKey = 'home' | 'workout' | 'coach' | 'progress' | 'profile';
 
 export const App: React.FC = () => {
   const [ready, setReady] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [profileInitialSection, setProfileInitialSection] = useState<
+    'general' | 'habits' | undefined
+  >(undefined);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -56,6 +59,13 @@ export const App: React.FC = () => {
 
   const profile = useLiveQuery(() => db.userProfiles.toCollection().first(), [ready]);
   const settings = useLiveQuery(() => db.userSettings.toCollection().first(), [ready]);
+  const activeSession = useLiveQuery(
+    () =>
+      db.workoutSessions
+        .filter((s) => s.status === 'in_progress' || s.status === 'paused')
+        .first(),
+    [ready]
+  );
 
   useEffect(() => {
     const theme = settings?.theme ?? 'dark';
@@ -81,11 +91,11 @@ export const App: React.FC = () => {
         {!isOnline && (
           <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 flex items-center gap-2 text-xs text-amber-300">
             <WifiOff className="w-4 h-4 shrink-0" />
-            <span>Offline mode — workouts & habits save locally on your device.</span>
+            <span>Offline mode — workouts, coach & habits save locally on your device.</span>
           </div>
         )}
 
-        {updateAvailable && (
+        {updateAvailable && !activeSession && (
           <div className="mb-3 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 flex items-center justify-between gap-2 text-xs">
             <span className="font-medium text-emerald-300">App update ready</span>
             <button
@@ -105,15 +115,24 @@ export const App: React.FC = () => {
               setSelectedTemplateId(tplId ?? null);
               setActiveTab('workout');
             }}
-            onNavigateTab={setActiveTab}
+            onNavigateTab={(tab, section) => {
+              if (tab === 'profile' && section === 'habits') {
+                setProfileInitialSection('habits');
+              } else {
+                setProfileInitialSection(undefined);
+              }
+              setActiveTab(tab);
+            }}
           />
         )}
         {activeTab === 'workout' && (
           <WorkoutView selectedTemplateId={selectedTemplateId} />
         )}
+        {activeTab === 'coach' && <CoachView />}
         {activeTab === 'progress' && <ProgressView />}
-        {activeTab === 'habits' && <HabitsView />}
-        {activeTab === 'profile' && <ProfileView />}
+        {activeTab === 'profile' && (
+          <ProfileView initialSection={profileInitialSection} />
+        )}
       </main>
 
       <nav
@@ -125,8 +144,8 @@ export const App: React.FC = () => {
             [
               ['home', 'Home', Home],
               ['workout', 'Workout', Dumbbell],
+              ['coach', 'Coach', Bot],
               ['progress', 'Progress', BarChart3],
-              ['habits', 'Habits', CheckSquare],
               ['profile', 'Profile', User],
             ] as Array<[TabKey, string, React.ComponentType<{ className?: string }>]>
           ).map(([key, label, Icon]) => {
@@ -135,7 +154,10 @@ export const App: React.FC = () => {
               <button
                 key={key}
                 type="button"
-                onClick={() => setActiveTab(key)}
+                onClick={() => {
+                  setProfileInitialSection(undefined);
+                  setActiveTab(key);
+                }}
                 className={`min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${
                   active ? 'text-emerald-400' : 'text-[var(--vf-text-muted)]'
                 }`}

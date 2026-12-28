@@ -28,17 +28,22 @@ import {
 const MISSED_REASONS: MissedReason[] = [
   'Lack of motivation',
   'Work commitments',
-  'Low energy',
   'Poor sleep',
+  'Low energy',
   'Gym crowding',
+  'Limited time',
   'Soreness',
-  'Insufficient time',
+  'Travel',
+  'Personal commitments',
   'Other',
 ];
 
 interface Props {
   onStartWorkout: (templateId?: string) => void;
-  onNavigateTab: (tab: 'home' | 'workout' | 'progress' | 'habits' | 'profile') => void;
+  onNavigateTab: (
+    tab: 'home' | 'workout' | 'coach' | 'progress' | 'profile',
+    section?: 'habits'
+  ) => void;
 }
 
 export const HomeView: React.FC<Props> = ({ onStartWorkout, onNavigateTab }) => {
@@ -73,6 +78,10 @@ export const HomeView: React.FC<Props> = ({ onStartWorkout, onNavigateTab }) => 
   );
   const prs = useLiveQuery(() => db.personalRecords.toArray(), []);
   const missedLogs = useLiveQuery(() => db.missedWorkoutLogs.toArray(), []);
+  const todayCheckIn = useLiveQuery(
+    () => db.dailyCheckIns.where('date').equals(todayStr).first(),
+    [todayStr]
+  );
 
   const [missedReason, setMissedReason] = useState<MissedReason>('Work commitments');
   const [missedSaved, setMissedSaved] = useState(false);
@@ -127,6 +136,9 @@ export const HomeView: React.FC<Props> = ({ onStartWorkout, onNavigateTab }) => 
   }, [completedRegularSessions, activeProgramme]);
 
   const todayTemplate = templates?.find((t) => t.dayOfWeek === todayDow);
+  const todayCompletedSession = completedRegularSessions.find(
+    (s) => s.scheduledDate === todayStr
+  );
   const isWeekend = isWeekendStr(todayStr);
 
   const upcomingSlot = useMemo(() => {
@@ -201,11 +213,19 @@ export const HomeView: React.FC<Props> = ({ onStartWorkout, onNavigateTab }) => 
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-[var(--vf-text-muted)]">
-            {formatHumanDate(todayStr)} • Asia/Kolkata
+            {formatHumanDate(todayStr)} • {activeProgramme?.name ?? 'Month 01'}
           </p>
           <h1 className="text-2xl font-bold tracking-tight mt-0.5">
             {greeting}, {profile?.name.split(' ')[0] ?? 'Vishal'}
           </h1>
+          <p className="text-[11px] text-[var(--vf-text-muted)] mt-0.5">
+            Recovery:{' '}
+            {todayCheckIn
+              ? todayCheckIn.concerningSymptoms
+                ? 'Caution — symptoms noted'
+                : `Readiness ${todayCheckIn.readiness}/5 (${todayCheckIn.sleepHours}h sleep)`
+              : 'Not checked in yet'}
+          </p>
         </div>
         <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-400 shrink-0">
           Week {currentWeekNum} / {activeProgramme?.durationWeeks ?? 4}
@@ -251,12 +271,22 @@ export const HomeView: React.FC<Props> = ({ onStartWorkout, onNavigateTab }) => 
             </button>
             <button
               type="button"
-              onClick={() => onNavigateTab('habits')}
+              onClick={() => onNavigateTab('profile', 'habits')}
               className="min-h-[48px] px-4 rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] font-semibold text-sm"
             >
               Check-In
             </button>
           </div>
+        </div>
+      ) : todayCompletedSession ? (
+        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-5 space-y-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+            Completed Today
+          </span>
+          <h2 className="text-xl font-bold">{todayCompletedSession.title}</h2>
+          <p className="text-xs text-[var(--vf-text-muted)]">
+            Logged in {todayCompletedSession.mode} mode. Rest well and tick off your evening habits.
+          </p>
         </div>
       ) : (
         <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-5 space-y-4">
@@ -361,7 +391,7 @@ export const HomeView: React.FC<Props> = ({ onStartWorkout, onNavigateTab }) => 
 
         <button
           type="button"
-          onClick={() => onNavigateTab('habits')}
+          onClick={() => onNavigateTab('profile', 'habits')}
           className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-1 text-left"
         >
           <div className="flex items-center justify-between text-xs text-[var(--vf-text-muted)]">

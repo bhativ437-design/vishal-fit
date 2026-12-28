@@ -1,6 +1,8 @@
 import React from 'react';
-import { ExternalLink, ShieldAlert, X } from 'lucide-react';
-import type { Equipment, Exercise } from '../../types/fitness';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { ExternalLink, Lock, ShieldAlert, Star, X } from 'lucide-react';
+import { db } from '../../db/database';
+import type { Equipment, Exercise, ExercisePreferenceStatus } from '../../types/fitness';
 import { ExerciseDiagram } from '../common/ExerciseDiagram';
 
 interface Props {
@@ -16,6 +18,24 @@ export const ExerciseDetailSheet: React.FC<Props> = ({
   alternatives,
   onClose,
 }) => {
+  const pref = useLiveQuery(
+    () => db.exercisePreferences.where('exerciseId').equals(exercise.id).first(),
+    [exercise.id]
+  );
+
+  const updatePref = async (status: ExercisePreferenceStatus, locked?: boolean) => {
+    const now = new Date().toISOString();
+    await db.exercisePreferences.put({
+      id: pref?.id ?? `pref-${exercise.id}`,
+      exerciseId: exercise.id,
+      status,
+      locked: locked ?? pref?.locked ?? false,
+      preferredForMuscle: exercise.primaryMuscle,
+      createdAt: pref?.createdAt ?? now,
+      updatedAt: now,
+    });
+  };
+
   return (
     <div
       role="dialog"
@@ -28,8 +48,14 @@ export const ExerciseDetailSheet: React.FC<Props> = ({
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
               {exercise.primaryMuscle} • {exercise.difficulty}
+              {exercise.movementPattern ? ` • ${exercise.movementPattern.replace(/_/g, ' ')}` : ''}
             </span>
             <h2 className="text-xl font-bold mt-0.5">{exercise.name}</h2>
+            {exercise.alternativeNames && exercise.alternativeNames.length > 0 && (
+              <p className="text-[11px] text-[var(--vf-text-muted)]">
+                Also known as: {exercise.alternativeNames.join(', ')}
+              </p>
+            )}
             {exercise.secondaryMuscles.length > 0 && (
               <p className="text-xs text-[var(--vf-text-muted)]">
                 Secondary: {exercise.secondaryMuscles.join(', ')}
@@ -47,6 +73,38 @@ export const ExerciseDetailSheet: React.FC<Props> = ({
         </div>
 
         <ExerciseDiagram diagramKey={exercise.diagramKey} />
+
+        {/* Preference & Lock */}
+        <div className="flex items-center gap-2">
+          <div className="flex-1 flex items-center gap-2 rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] px-3 py-1.5">
+            <Star className="w-4 h-4 text-emerald-400 shrink-0" />
+            <select
+              aria-label="Exercise preference"
+              value={pref?.status ?? 'neutral'}
+              onChange={(e) => updatePref(e.target.value as ExercisePreferenceStatus)}
+              className="w-full min-h-[36px] bg-transparent text-xs font-semibold"
+            >
+              <option value="favourite">Favourite</option>
+              <option value="enjoy">Enjoy</option>
+              <option value="neutral">Neutral</option>
+              <option value="dislike">Dislike</option>
+              <option value="avoid">Avoid</option>
+              <option value="temp_unavailable">Temporarily unavailable</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={() => updatePref(pref?.status ?? 'neutral', !pref?.locked)}
+            className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 ${
+              pref?.locked
+                ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400'
+                : 'border-[var(--vf-border)] bg-[var(--vf-surface-elevated)]'
+            }`}
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>{pref?.locked ? 'Locked' : 'Lock'}</span>
+          </button>
+        </div>
 
         <a
           href={exercise.videoUrl}

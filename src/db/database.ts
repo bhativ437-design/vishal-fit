@@ -1,14 +1,22 @@
 import Dexie, { type Table } from 'dexie';
+import { SEED_ALTERNATIVES, SEED_EXERCISES } from '../data/exercises';
 import type {
   BodyMeasurement,
   CardioLog,
+  ChatGPTConsultation,
+  CoachConversation,
   DailyCheckIn,
   DailyHabit,
   Equipment,
+  EquipmentProfile,
   Exercise,
   ExerciseAlternative,
+  ExercisePreference,
   ExerciseSession,
+  ExerciseSubstitution,
+  GymCrowdingObservation,
   HabitLog,
+  ImportedProposal,
   MissedWorkoutLog,
   PersonalRecord,
   Programme,
@@ -19,6 +27,8 @@ import type {
   SetLog,
   UserProfile,
   UserSettings,
+  WeeklyReport,
+  WorkoutRevision,
   WorkoutSession,
   WorkoutTemplate,
 } from '../types/fitness';
@@ -26,12 +36,17 @@ import type {
 export class VishalFitDB extends Dexie {
   userProfiles!: Table<UserProfile, string>;
   userSettings!: Table<UserSettings, string>;
+  equipmentProfiles!: Table<EquipmentProfile, string>;
   equipment!: Table<Equipment, string>;
   exercises!: Table<Exercise, string>;
   exerciseAlternatives!: Table<ExerciseAlternative, string>;
+  exercisePreferences!: Table<ExercisePreference, string>;
+  exerciseSubstitutions!: Table<ExerciseSubstitution, string>;
+  gymCrowdingObservations!: Table<GymCrowdingObservation, string>;
   programmes!: Table<Programme, string>;
   programmeWeeks!: Table<ProgrammeWeek, string>;
   workoutTemplates!: Table<WorkoutTemplate, string>;
+  workoutRevisions!: Table<WorkoutRevision, string>;
   workoutSessions!: Table<WorkoutSession, string>;
   exerciseSessions!: Table<ExerciseSession, string>;
   setLogs!: Table<SetLog, string>;
@@ -44,7 +59,11 @@ export class VishalFitDB extends Dexie {
   personalRecords!: Table<PersonalRecord, string>;
   reminderSettings!: Table<ReminderSettings, string>;
   programmeReports!: Table<ProgrammeReport, string>;
+  weeklyReports!: Table<WeeklyReport, string>;
   missedWorkoutLogs!: Table<MissedWorkoutLog, string>;
+  coachConversations!: Table<CoachConversation, string>;
+  chatGptConsultations!: Table<ChatGPTConsultation, string>;
+  importedProposals!: Table<ImportedProposal, string>;
 
   constructor(name = 'VishalFitDB') {
     super(name);
@@ -117,6 +136,55 @@ export class VishalFitDB extends Dexie {
               );
             }
           });
+      });
+
+    // Version 4 migration: VISHAL FIT 2.0 tables, expanded library, equipment profiles & preferences (zero data loss)
+    this.version(4)
+      .stores({
+        equipmentProfiles: 'id, isDefault',
+        equipment: 'id, profileId, status, category',
+        exercisePreferences: 'id, exerciseId, status',
+        exerciseSubstitutions: 'id, workoutSessionId, programmeId, originalExerciseId, createdAt',
+        gymCrowdingObservations: 'id, date, dayOfWeek',
+        workoutRevisions: 'id, workoutSessionId, templateId, appliedAt',
+        weeklyReports: 'id, programmeId, weekStartDate',
+        coachConversations: 'id, createdAt',
+        chatGptConsultations: 'id, templateKey, createdAt',
+        importedProposals: 'id, status, createdAt',
+      })
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString();
+        const defaultProfileId = 'eq-prof-hype-45';
+        await tx.table('equipmentProfiles').put({
+          id: defaultProfileId,
+          name: 'Hype The Gym, Sector 45',
+          location: 'Sector 45, Gurugram, India',
+          isDefault: true,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        await tx
+          .table('equipment')
+          .toCollection()
+          .modify((eq: Equipment) => {
+            if (!eq.profileId) eq.profileId = defaultProfileId;
+          });
+
+        await tx
+          .table('userSettings')
+          .toCollection()
+          .modify((s: UserSettings) => {
+            if (!s.activeEquipmentProfileId) s.activeEquipmentProfileId = defaultProfileId;
+          });
+
+        // Upsert expanded exercise library & alternatives without deleting user custom exercises
+        for (const ex of SEED_EXERCISES) {
+          await tx.table('exercises').put(ex);
+        }
+        for (const alt of SEED_ALTERNATIVES) {
+          await tx.table('exerciseAlternatives').put(alt);
+        }
       });
   }
 }

@@ -47,19 +47,27 @@ test.describe('VISHAL FIT iPhone 15 Pro Max E2E', () => {
 
     // Finish workout
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await expect(page.getByText(/Workout Review/i)).toBeVisible();
 
-    // 5. Habits tab
-    await page.getByRole('button', { name: 'Habits' }).click();
+    // 5. Coach tab (Local Smart Coach + Ask ChatGPT)
+    await page.getByRole('button', { name: 'Coach', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Vishal Coach' })).toBeVisible();
+    await page.getByRole('button', { name: 'I have only 30 minutes' }).click();
+    await expect(page.getByText(/Express Mode/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Ask ChatGPT' }).click();
+    await expect(page.getByText(/Zero-Cost Handoff/i)).toBeVisible();
+
+    // 6. Progress tab
+    await page.getByRole('button', { name: 'Progress', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();
+
+    // 7. Profile tab, Habits & Check-In, & Dark/Light toggle
+    await page.getByRole('button', { name: 'Profile', exact: true }).click();
+    await page.getByRole('button', { name: 'Habits & Check-In' }).click();
     await expect(page.getByText('30-Second Daily Check-In')).toBeVisible();
     await page.getByRole('button', { name: 'Save Daily Check-In' }).click();
     await expect(page.getByText('Check-in saved locally.')).toBeVisible();
 
-    // 6. Progress tab
-    await page.getByRole('button', { name: 'Progress' }).click();
-    await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();
-
-    // 7. Profile tab & Dark/Light toggle
-    await page.getByRole('button', { name: 'Profile' }).click();
     await page.getByRole('button', { name: 'Toggle dark or light mode' }).click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
     await page.getByRole('button', { name: 'Toggle dark or light mode' }).click();

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Bell,
@@ -8,15 +8,21 @@ import {
   Download,
   Dumbbell,
   Moon,
+  Plus,
   ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-react';
 import { db } from '../../db/database';
 import { ProgrammeImportSchema } from '../../schemas/programmeSchema';
-import type { EquipmentStatus, Exercise } from '../../types/fitness';
+import type { EquipmentStatus, Exercise, MuscleGroup } from '../../types/fitness';
+import {
+  analyzeCrowdingPatterns,
+  analyzeSmartRotations,
+} from '../../utils/adaptationEngine';
 import {
   downloadTextFile,
   exportFullBackupJson,
@@ -25,23 +31,39 @@ import {
   generateGymScheduleIcs,
   importBackupJson,
 } from '../../utils/backup';
-import { computeProgrammeEndDate } from '../../utils/date';
+import {
+  computeProgrammeEndDate,
+  getDayOfWeekFromStr,
+  getKolkataTodayStr,
+} from '../../utils/date';
+import { HabitsView } from '../habits/HabitsView';
 import { ExerciseDetailSheet } from '../workout/ExerciseDetailSheet';
 
 type ProfileSection =
   | 'general'
+  | 'habits'
   | 'library'
   | 'equipment'
   | 'programmes'
   | 'backup'
   | 'ios';
 
-export const ProfileView: React.FC = () => {
-  const [section, setSection] = useState<ProfileSection>('general');
+export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = ({
+  initialSection,
+}) => {
+  const [section, setSection] = useState<ProfileSection>(initialSection ?? 'general');
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
+  const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | 'All'>('All');
+  const [newEqName, setNewEqName] = useState('');
+  const [crowdLevel, setCrowdLevel] = useState<1 | 2 | 3 | 4 | 5>(3);
+  const [waitMin, setWaitMin] = useState('5');
   const [importText, setImportText] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (initialSection) setSection(initialSection);
+  }, [initialSection]);
 
   const profile = useLiveQuery(() => db.userProfiles.toCollection().first(), []);
   const settings = useLiveQuery(() => db.userSettings.toCollection().first(), []);
@@ -49,6 +71,30 @@ export const ProfileView: React.FC = () => {
   const exercises = useLiveQuery(() => db.exercises.toArray(), []);
   const programmes = useLiveQuery(() => db.programmes.toArray(), []);
   const reminders = useLiveQuery(() => db.reminderSettings.toCollection().first(), []);
+  const preferences = useLiveQuery(() => db.exercisePreferences.toArray(), []);
+  const exerciseSessions = useLiveQuery(() => db.exerciseSessions.toArray(), []);
+  const crowdingObs = useLiveQuery(() => db.gymCrowdingObservations.toArray(), []);
+
+  const prefMap = useMemo(
+    () => new Map((preferences ?? []).map((p) => [p.exerciseId, p])),
+    [preferences]
+  );
+
+  const rotationSuggestions = useMemo(
+    () =>
+      analyzeSmartRotations({
+        exercises: exercises ?? [],
+        exerciseSessions: exerciseSessions ?? [],
+        preferences: preferences ?? [],
+        equipmentList: equipment ?? [],
+      }),
+    [exercises, exerciseSessions, preferences, equipment]
+  );
+
+  const crowdingInsights = useMemo(
+    () => analyzeCrowdingPatterns(crowdingObs ?? [], equipment ?? []),
+    [crowdingObs, equipment]
+  );
 
   const equipmentMap = new Map((equipment ?? []).map((e) => [e.id, e]));
   const activeProgramme =
@@ -265,8 +311,9 @@ export const ProfileView: React.FC = () => {
         {(
           [
             ['general', 'Profile'],
+            ['habits', 'Habits & Check-In'],
             ['library', 'Exercises'],
-            ['equipment', 'Gym Gear'],
+            ['equipment', 'Gym & Crowd'],
             ['programmes', 'Programmes'],
             ['backup', 'Backup'],
             ['ios', 'iPhone PWA'],
@@ -394,59 +441,204 @@ export const ProfileView: React.FC = () => {
         </div>
       )}
 
+      {section === 'habits' && <HabitsView />}
+
       {section === 'library' && (
-        <div className="space-y-2">
-          {(exercises ?? []).map((ex) => (
-            <button
-              key={ex.id}
-              type="button"
-              onClick={() => setSelectedExercise(ex)}
-              className="w-full min-h-[56px] rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] px-4 py-3 flex items-center justify-between text-left"
-            >
-              <div>
-                <p className="text-sm font-bold">{ex.name}</p>
-                <p className="text-xs text-[var(--vf-text-muted)]">
-                  {ex.primaryMuscle} • {ex.weightMethod.replace(/_/g, ' ')}
+        <div className="space-y-3">
+          {rotationSuggestions.length > 0 && (
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 space-y-1.5 text-xs">
+              <p className="font-bold text-emerald-400">Smart Rotation Suggestions</p>
+              {rotationSuggestions.map((r) => (
+                <p key={r.exerciseId} className="text-[var(--vf-text-muted)]">
+                  • <strong>{r.exerciseName}</strong> → {r.suggestedReplacementName}: {r.reason}
                 </p>
-              </div>
-              <BookOpen className="w-4 h-4 text-emerald-400 shrink-0" />
-            </button>
-          ))}
+              ))}
+            </div>
+          )}
+
+          <select
+            aria-label="Filter exercises by muscle group"
+            value={muscleFilter}
+            onChange={(e) => setMuscleFilter(e.target.value as MuscleGroup | 'All')}
+            className="w-full min-h-[44px] rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface)] px-3 text-xs font-semibold"
+          >
+            <option value="All">All Muscle Groups ({exercises?.length ?? 0})</option>
+            {['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Forearms', 'Core', 'Cardio', 'Mobility'].map(
+              (m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              )
+            )}
+          </select>
+
+          <div className="space-y-2">
+            {(exercises ?? [])
+              .filter((ex) => muscleFilter === 'All' || ex.primaryMuscle === muscleFilter)
+              .map((ex) => {
+                const pref = prefMap.get(ex.id);
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => setSelectedExercise(ex)}
+                    className="w-full min-h-[56px] rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] px-4 py-3 flex items-center justify-between text-left"
+                  >
+                    <div>
+                      <p className="text-sm font-bold">
+                        {ex.name}
+                        {pref && pref.status !== 'neutral' ? ` • ${pref.status}` : ''}
+                      </p>
+                      <p className="text-xs text-[var(--vf-text-muted)]">
+                        {ex.primaryMuscle} • {ex.weightMethod.replace(/_/g, ' ')}
+                      </p>
+                    </div>
+                    <BookOpen className="w-4 h-4 text-emerald-400 shrink-0" />
+                  </button>
+                );
+              })}
+          </div>
         </div>
       )}
 
       {section === 'equipment' && (
-        <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-2.5">
-          <div className="flex items-center gap-2">
-            <Dumbbell className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-base font-bold">Hype The Gym Equipment</h2>
-          </div>
-          <p className="text-xs text-[var(--vf-text-muted)]">
-            Only Confirmed equipment is used for automatic exercise substitutions.
-          </p>
-          {(equipment ?? []).map((eq) => (
-            <div
-              key={eq.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] px-3 py-2"
-            >
-              <span className="text-xs font-medium">{eq.name}</span>
-              <select
-                aria-label={`Status for ${eq.name}`}
-                value={eq.status}
-                onChange={(e) =>
-                  db.equipment.update(eq.id, {
-                    status: e.target.value as EquipmentStatus,
-                    updatedAt: new Date().toISOString(),
-                  })
-                }
-                className="min-h-[36px] rounded-lg border border-[var(--vf-border)] bg-[var(--vf-surface)] px-2 text-xs font-semibold"
-              >
-                <option value="confirmed">Confirmed</option>
-                <option value="unconfirmed">Unconfirmed</option>
-                <option value="unavailable">Unavailable</option>
-              </select>
+        <div className="space-y-4">
+          {/* Gym Crowding Tracker */}
+          <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-emerald-400" />
+              <h2 className="text-base font-bold">Gym Crowd Intelligence</h2>
             </div>
-          ))}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1">
+                <span className="text-xs text-[var(--vf-text-muted)]">Crowd Level (1–5)</span>
+                <select
+                  value={crowdLevel}
+                  onChange={(e) => setCrowdLevel(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
+                  className="w-full min-h-[40px] rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] px-2 text-xs"
+                >
+                  <option value={1}>1 — Very Quiet</option>
+                  <option value={2}>2 — Light</option>
+                  <option value={3}>3 — Moderate</option>
+                  <option value={4}>4 — Busy</option>
+                  <option value={5}>5 — Packed</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-[var(--vf-text-muted)]">Wait Time (min)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={waitMin}
+                  onChange={(e) => setWaitMin(e.target.value)}
+                  className="w-full min-h-[40px] rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] px-2 text-xs tabular-nums"
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const todayStr = getKolkataTodayStr();
+                const now = new Date().toISOString();
+                await db.gymCrowdingObservations.put({
+                  id: `crowd-${Date.now()}`,
+                  date: todayStr,
+                  dayOfWeek: getDayOfWeekFromStr(todayStr),
+                  arrivalTime: '19:30',
+                  crowdLevel,
+                  occupiedEquipmentIds: (equipment ?? [])
+                    .filter((e) => e.status === 'temporarily_occupied')
+                    .map((e) => e.id),
+                  waitMinutes: Number(waitMin) || 0,
+                  replacedExerciseIds: [],
+                  createdAt: now,
+                  updatedAt: now,
+                });
+                notify('Logged gym crowding observation.');
+              }}
+              className="w-full min-h-[42px] rounded-xl bg-emerald-500 text-black font-bold text-xs"
+            >
+              Log Today&apos;s Gym Crowd
+            </button>
+            {crowdingInsights.length > 0 ? (
+              <div className="space-y-1 text-xs text-[var(--vf-text-muted)]">
+                {crowdingInsights.map((ins, i) => (
+                  <p key={i}>• {ins}</p>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[var(--vf-text-muted)]">
+                Log at least 3 visits to unlock crowding pattern insights (never invented).
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <Dumbbell className="w-4 h-4 text-emerald-400" />
+              <h2 className="text-base font-bold">Hype The Gym Equipment</h2>
+            </div>
+            <p className="text-xs text-[var(--vf-text-muted)]">
+              Only Confirmed equipment is used for automatic exercise substitutions. Temporarily occupied resets after your workout.
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Add equipment name..."
+                value={newEqName}
+                onChange={(e) => setNewEqName(e.target.value)}
+                className="flex-1 min-h-[40px] rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] px-3 text-xs"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  const trimmed = newEqName.trim();
+                  if (!trimmed) return;
+                  const now = new Date().toISOString();
+                  await db.equipment.put({
+                    id: `eq-custom-${Date.now()}`,
+                    profileId: settings?.activeEquipmentProfileId ?? 'eq-prof-hype-45',
+                    name: trimmed,
+                    category: 'machine',
+                    status: 'confirmed',
+                    createdAt: now,
+                    updatedAt: now,
+                  });
+                  setNewEqName('');
+                  notify(`Added ${trimmed}`);
+                }}
+                aria-label="Add equipment"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-emerald-500 text-black flex items-center justify-center"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+            {(equipment ?? []).map((eq) => (
+              <div
+                key={eq.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] px-3 py-2"
+              >
+                <span className="text-xs font-medium">{eq.name}</span>
+                <select
+                  aria-label={`Status for ${eq.name}`}
+                  value={eq.status}
+                  onChange={(e) =>
+                    db.equipment.update(eq.id, {
+                      status: e.target.value as EquipmentStatus,
+                      updatedAt: new Date().toISOString(),
+                    })
+                  }
+                  className="min-h-[36px] rounded-lg border border-[var(--vf-border)] bg-[var(--vf-surface)] px-2 text-xs font-semibold"
+                >
+                  <option value="confirmed">Available</option>
+                  <option value="temporarily_occupied">Temp Occupied</option>
+                  <option value="temporarily_out_of_service">Out of Service</option>
+                  <option value="unconfirmed">Unconfirmed</option>
+                  <option value="unavailable">Unavailable</option>
+                </select>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

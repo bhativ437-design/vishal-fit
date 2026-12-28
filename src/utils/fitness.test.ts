@@ -277,3 +277,126 @@ describe('Dexie Seeding, Backup & Restore, and Programme Validation', () => {
     expect(valid.success).toBe(true);
   });
 });
+
+describe('VISHAL FIT 2.0 Engines (Replacement, Adaptation, Coach & ChatGPT)', () => {
+  it('ranks movement-pattern replacements respecting equipment, preferences & conservative weight', async () => {
+    const { SEED_EXERCISES, SEED_ALTERNATIVES } = await import('../data/exercises');
+    const { SEED_EQUIPMENT } = await import('../data/seedData');
+    const { rankReplacementCandidates } = await import('./replacementEngine');
+
+    const flatDb = SEED_EXERCISES.find((e) => e.id === 'ex-flat-db-press')!;
+    const res = rankReplacementCandidates({
+      originalExercise: flatDb,
+      reason: 'Prefer a machine',
+      currentSessionExerciseIds: ['ex-flat-db-press'],
+      allExercises: SEED_EXERCISES,
+      equipmentList: SEED_EQUIPMENT,
+      preferences: [
+        {
+          id: 'p1',
+          exerciseId: 'ex-smith-flat-press',
+          status: 'favourite',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+      alternatives: SEED_ALTERNATIVES,
+      historicalSets: [],
+      originalTargetSets: 3,
+      originalTargetRepsMin: 8,
+      originalTargetRepsMax: 12,
+    });
+
+    expect(res.candidates.length).toBeGreaterThan(0);
+    expect(res.candidates[0]!.exercise.id).toBe('ex-smith-flat-press');
+    expect(res.candidates[0]!.conservativeStartWeightKg).toBe(0);
+  });
+
+  it('adapts workout for less time while preserving completed exercises', async () => {
+    const { SEED_EXERCISES } = await import('../data/exercises');
+    const { SEED_EQUIPMENT } = await import('../data/seedData');
+    const { generateLiveAdaptation } = await import('./adaptationEngine');
+
+    const sessions = [1, 2, 3, 4, 5].map((i) => ({
+      id: `es-${i}`,
+      workoutSessionId: 'ws-1',
+      exerciseId: SEED_EXERCISES[i - 1]!.id,
+      exerciseNameSnapshot: SEED_EXERCISES[i - 1]!.name,
+      order: i,
+      targetSets: 3,
+      targetRepsMin: 8,
+      targetRepsMax: 12,
+      suggestedWeightKg: 10,
+      weightMethod: 'dumbbell_per_hand' as const,
+      skipped: false,
+      createdAt: '',
+      updatedAt: '',
+    }));
+
+    const prop = generateLiveAdaptation({
+      goal: 'less_time',
+      customMinutes: 30,
+      currentExercises: sessions,
+      completedSetLogs: [makeSet({ exerciseSessionId: 'es-1', completed: true })],
+      allExercises: SEED_EXERCISES,
+      equipmentList: SEED_EQUIPMENT,
+      preferences: [],
+    });
+
+    const activeAfter = prop.proposedExercises.filter((e) => !e.skipped);
+    expect(activeAfter).toHaveLength(3);
+    expect(activeAfter[0]!.id).toBe('es-1');
+  });
+
+  it('handles Local Smart Coach intents and rejects malformed ChatGPT JSON imports', async () => {
+    const { SEED_EXERCISES, SEED_ALTERNATIVES } = await import('../data/exercises');
+    const { SEED_EQUIPMENT } = await import('../data/seedData');
+    const { runLocalSmartCoach } = await import('./coachEngine');
+    const { parseValidatedModificationJson } = await import('./chatgptWorkflow');
+
+    const supported = runLocalSmartCoach('I have only 30 minutes', {
+      todayTemplate: SEED_TEMPLATES[0],
+      exercises: SEED_EXERCISES,
+      equipment: SEED_EQUIPMENT,
+      preferences: [],
+      alternatives: SEED_ALTERNATIVES,
+      sessions: [],
+      setLogs: [],
+      measurements: [],
+      missedLogs: [],
+      prs: [],
+    });
+    expect(supported.handoffRecommended).toBe(false);
+    expect(supported.intent).toBe('shorter_workout');
+
+    const unsupported = runLocalSmartCoach('Explain mitochondrial biogenesis in detail', {
+      todayTemplate: SEED_TEMPLATES[0],
+      exercises: SEED_EXERCISES,
+      equipment: SEED_EQUIPMENT,
+      preferences: [],
+      alternatives: SEED_ALTERNATIVES,
+      sessions: [],
+      setLogs: [],
+      measurements: [],
+      missedLogs: [],
+      prs: [],
+    });
+    expect(unsupported.handoffRecommended).toBe(true);
+
+    const knownIds = new Set(SEED_EXERCISES.map((e) => e.id));
+    const bad = parseValidatedModificationJson(
+      JSON.stringify({
+        schemaVersion: 1,
+        actionType: 'replace_exercise',
+        targetProgrammeId: 'prog-month-01',
+        targetExerciseId: 'unknown-ex-999',
+        proposedChanges: {},
+        reason: 'test',
+        effectiveDate: '2026-12-28',
+        scope: 'today',
+      }),
+      knownIds
+    );
+    expect(bad.ok).toBe(false);
+  });
+});

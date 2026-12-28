@@ -1,7 +1,7 @@
 import { db, type VishalFitDB } from '../db/database';
 import { BackupBundleSchema } from '../schemas/programmeSchema';
 
-export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_FORMAT_VERSION = 2;
 
 export async function exportFullBackupJson(targetDb: VishalFitDB = db): Promise<string> {
   const payload = {
@@ -11,12 +11,17 @@ export async function exportFullBackupJson(targetDb: VishalFitDB = db): Promise<
     tables: {
       userProfiles: await targetDb.userProfiles.toArray(),
       userSettings: await targetDb.userSettings.toArray(),
+      equipmentProfiles: await targetDb.equipmentProfiles.toArray(),
       equipment: await targetDb.equipment.toArray(),
       exercises: await targetDb.exercises.toArray(),
       exerciseAlternatives: await targetDb.exerciseAlternatives.toArray(),
+      exercisePreferences: await targetDb.exercisePreferences.toArray(),
+      exerciseSubstitutions: await targetDb.exerciseSubstitutions.toArray(),
+      gymCrowdingObservations: await targetDb.gymCrowdingObservations.toArray(),
       programmes: await targetDb.programmes.toArray(),
       programmeWeeks: await targetDb.programmeWeeks.toArray(),
       workoutTemplates: await targetDb.workoutTemplates.toArray(),
+      workoutRevisions: await targetDb.workoutRevisions.toArray(),
       workoutSessions: await targetDb.workoutSessions.toArray(),
       exerciseSessions: await targetDb.exerciseSessions.toArray(),
       setLogs: await targetDb.setLogs.toArray(),
@@ -29,7 +34,11 @@ export async function exportFullBackupJson(targetDb: VishalFitDB = db): Promise<
       personalRecords: await targetDb.personalRecords.toArray(),
       reminderSettings: await targetDb.reminderSettings.toArray(),
       programmeReports: await targetDb.programmeReports.toArray(),
+      weeklyReports: await targetDb.weeklyReports.toArray(),
       missedWorkoutLogs: await targetDb.missedWorkoutLogs.toArray(),
+      coachConversations: await targetDb.coachConversations.toArray(),
+      chatGptConsultations: await targetDb.chatGptConsultations.toArray(),
+      importedProposals: await targetDb.importedProposals.toArray(),
     },
   };
   return JSON.stringify(payload, null, 2);
@@ -56,12 +65,17 @@ export async function importBackupJson(
   const tableMap = [
     ['userProfiles', targetDb.userProfiles],
     ['userSettings', targetDb.userSettings],
+    ['equipmentProfiles', targetDb.equipmentProfiles],
     ['equipment', targetDb.equipment],
     ['exercises', targetDb.exercises],
     ['exerciseAlternatives', targetDb.exerciseAlternatives],
+    ['exercisePreferences', targetDb.exercisePreferences],
+    ['exerciseSubstitutions', targetDb.exerciseSubstitutions],
+    ['gymCrowdingObservations', targetDb.gymCrowdingObservations],
     ['programmes', targetDb.programmes],
     ['programmeWeeks', targetDb.programmeWeeks],
     ['workoutTemplates', targetDb.workoutTemplates],
+    ['workoutRevisions', targetDb.workoutRevisions],
     ['workoutSessions', targetDb.workoutSessions],
     ['exerciseSessions', targetDb.exerciseSessions],
     ['setLogs', targetDb.setLogs],
@@ -74,7 +88,11 @@ export async function importBackupJson(
     ['personalRecords', targetDb.personalRecords],
     ['reminderSettings', targetDb.reminderSettings],
     ['programmeReports', targetDb.programmeReports],
+    ['weeklyReports', targetDb.weeklyReports],
     ['missedWorkoutLogs', targetDb.missedWorkoutLogs],
+    ['coachConversations', targetDb.coachConversations],
+    ['chatGptConsultations', targetDb.chatGptConsultations],
+    ['importedProposals', targetDb.importedProposals],
   ] as const;
 
   await targetDb.transaction(
