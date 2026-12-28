@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /vishal-fit/landing.html
+Allow: /vishal-fit/sitemap.xml
+Disallow: /vishal-fit/#/app
+Disallow: /vishal-fit/#/workout
+Disallow: /vishal-fit/#/progress
+Disallow: /vishal-fit/#/profile
+
+Sitemap: https://bhativ437-design.github.io/vishal-fit/sitemap.xml

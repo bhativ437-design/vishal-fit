@@ -27,6 +27,9 @@ const ProgressView = lazy(() =>
 const ProfileView = lazy(() =>
   import('./components/profile/ProfileView').then((m) => ({ default: m.ProfileView }))
 );
+const PublicSiteView = lazy(() =>
+  import('./components/public/PublicSiteView').then((m) => ({ default: m.PublicSiteView }))
+);
 
 const TabSkeleton: React.FC = () => (
   <div className="space-y-4 pb-nav-safe pt-2" aria-busy="true" aria-label="Loading view">
@@ -43,6 +46,17 @@ export type TabKey = 'home' | 'workout' | 'coach' | 'progress' | 'profile';
 
 export const App: React.FC = () => {
   const [ready, setReady] = useState(false);
+  const [publicSection, setPublicSection] = useState<
+    'landing' | 'tools' | 'learn' | 'waitlist' | null
+  >(() => {
+    if (typeof window === 'undefined') return null;
+    const h = window.location.hash;
+    if (h.startsWith('#/tools')) return 'tools';
+    if (h.startsWith('#/learn')) return 'learn';
+    if (h.startsWith('#/waitlist')) return 'waitlist';
+    if (h.startsWith('#/site')) return 'landing';
+    return null;
+  });
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [profileInitialSection, setProfileInitialSection] = useState<
@@ -97,6 +111,20 @@ export const App: React.FC = () => {
     document.documentElement.classList.toggle('reduced-motion', Boolean(settings?.reducedMotion));
     document.documentElement.classList.toggle('font-scale-large', settings?.fontScale === 'large');
   }, [settings?.theme, settings?.reducedMotion, settings?.fontScale]);
+
+  if (publicSection) {
+    return (
+      <Suspense fallback={<TabSkeleton />}>
+        <PublicSiteView
+          initialSection={publicSection}
+          onEnterApp={() => {
+            window.location.hash = '';
+            setPublicSection(null);
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   if (!ready || !profile) {
     return (

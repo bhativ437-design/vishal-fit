@@ -1118,3 +1118,49 @@ describe('Phase 7 — Shareable Cards, Programmes, Buddies, Referrals & Safety',
     await db.close();
   });
 });
+
+describe('Phase 8 — Public Website, Educational Articles & Waitlist Attribution', () => {
+  it('validates all 8 source-verified educational articles', async () => {
+    const { EDUCATIONAL_ARTICLES } = await import('../data/educationalArticles');
+    expect(EDUCATIONAL_ARTICLES).toHaveLength(8);
+    for (const art of EDUCATIONAL_ARTICLES) {
+      expect(art.sources.length).toBeGreaterThanOrEqual(1);
+      expect(art.limitations.length).toBeGreaterThan(5);
+    }
+  });
+
+  it('captures UTM/referral attribution and enforces waitlist consent & deletion', async () => {
+    const {
+      captureAttributionFromUrl,
+      deleteWaitlistEntry,
+      getWaitlistEntries,
+      submitWaitlistEntry,
+    } = await import('./waitlistAndAttribution');
+
+    const attr = captureAttributionFromUrl(
+      '?utm_source=reddit&utm_medium=organic&utm_campaign=beta&ref=PF-FOUNDER',
+      'evidence'
+    );
+    expect(attr.utmSource).toBe('reddit');
+    expect(attr.referralCode).toBe('PF-FOUNDER');
+    expect(attr.landingVariant).toBe('evidence');
+
+    const noConsent = submitWaitlistEntry({
+      email: 'beta@example.com',
+      goal: 'Strength',
+      consentAccepted: false,
+    });
+    expect(noConsent.ok).toBe(false);
+
+    const added = submitWaitlistEntry({
+      email: 'beta@example.com',
+      goal: 'Strength',
+      consentAccepted: true,
+    });
+    expect(added.ok).toBe(true);
+    expect(getWaitlistEntries().some((e) => e.email === 'beta@example.com')).toBe(true);
+
+    const removed = deleteWaitlistEntry('beta@example.com');
+    expect(removed).toBe(1);
+  });
+});
