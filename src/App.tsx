@@ -70,7 +70,11 @@ export const App: React.FC = () => {
   );
 
   useEffect(() => {
-    seedDatabaseIfEmpty().then(() => setReady(true));
+    seedDatabaseIfEmpty().then(() => {
+      setReady(true);
+      // Warm core Workout chunk so offline gym transitions never stall
+      void import('./components/workout/WorkoutView');
+    });
   }, []);
 
   useEffect(() => {

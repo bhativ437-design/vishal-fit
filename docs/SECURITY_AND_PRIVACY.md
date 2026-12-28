@@ -14,6 +14,6 @@
 ## 2. Regulatory Applicability Matrix (Pre-Commercial)
 | Jurisdiction | Framework | Status / Notes |
 |---|---|---|
-| India | Digital Personal Data Protection Act, 2023 & Rules 2025 | Personal beta is single-user local-only; before multi-user launch, implement explicit consent notices, data retention/deletion workflows, and grievance contact. |
+| India | Digital Personal Data Protection Act, 2023 & Rules 2025 | Phased commencement: Nov 13, 2025 (DPBI/definitions), Nov 13, 2026 (Consent Managers), May 13, 2027 (full Data Fiduciary obligations, Rule 3 notices, Rules 5–16 safeguards/breach reporting). Requires qualified legal review before commercial launch. |
 | EU / UK | GDPR (Special Category Health Data) | Requires explicit consent, data portability (JSON/CSV already supported), and erasure controls prior to EU launch. |
 | US | State privacy & FTC Health Breach Notification | Requires clear non-medical fitness positioning and breach response plan before US commercial launch. |

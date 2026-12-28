@@ -1227,3 +1227,40 @@ describe('Phase 10 — Entitlements & Least-Privilege Admin Access', () => {
     expect(isFeatureAccessible(premiumFlag, 'registered_user', true)).toBe(false);
   });
 });
+
+describe('Phase 11 — Security Hardening, Malicious Input Rejection & Disaster Recovery', () => {
+  it('sanitizes XSS/javascript URLs and rejects malformed backup/health imports', async () => {
+    const { sanitizeImportedText } = await import('./chatgptWorkflow');
+    const { importManualHealthData } = await import('./healthImport');
+
+    const cleaned = sanitizeImportedText('<script>alert(1)</script>javascript:evil() Bench');
+    expect(cleaned).not.toContain('<script>');
+    expect(cleaned.toLowerCase()).not.toContain('javascript:');
+
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+
+    await expect(importBackupJson('{"bad": true}', 'merge', db)).rejects.toThrow();
+    const xssXml = await importManualHealthData('<script>alert(1)</script>', db);
+    expect(xssXml.importedCount).toBe(0);
+    await db.close();
+  });
+
+  it('restores full backup cleanly after accidental database wipe', async () => {
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+    await seedDatabaseIfEmpty(db);
+
+    const backupJson = await exportFullBackupJson(db);
+    await db.programmes.clear();
+    await db.workoutTemplates.clear();
+    expect(await db.programmes.count()).toBe(0);
+
+    await importBackupJson(backupJson, 'replace', db);
+    expect(await db.programmes.count()).toBeGreaterThanOrEqual(1);
+    expect(await db.workoutTemplates.count()).toBe(5);
+    await db.close();
+  });
+});
