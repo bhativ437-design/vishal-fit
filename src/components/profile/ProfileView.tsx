@@ -42,6 +42,12 @@ import { HabitsView } from '../habits/HabitsView';
 import { ScienceView } from '../science/ScienceView';
 import { ShowcaseModeModal } from '../showcase/ShowcaseModeModal';
 import { ExerciseDetailSheet } from '../workout/ExerciseDetailSheet';
+import { AuthModal } from '../auth/AuthModal';
+import { FounderMigrationModal } from '../auth/FounderMigrationModal';
+import { PrivacyAndLegalModal } from '../auth/PrivacyAndLegalModal';
+import type { AuthSession } from '../../types/auth';
+import { enterGuestMode, getActiveSession } from '../../utils/authEngine';
+import { getLastSuccessfulSyncAt } from '../../utils/syncEngine';
 
 type ProfileSection =
   | 'general'
@@ -60,6 +66,12 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
   const [section, setSection] = useState<ProfileSection>(initialSection ?? 'general');
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [showShowcase, setShowShowcase] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showMigrationModal, setShowMigrationModal] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [authSession, setAuthSession] = useState<AuthSession | null>(
+    () => getActiveSession() ?? enterGuestMode()
+  );
   const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | 'All'>('All');
   const [newEqName, setNewEqName] = useState('');
   const [crowdLevel, setCrowdLevel] = useState<1 | 2 | 3 | 4 | 5>(3);
@@ -345,6 +357,47 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
 
       {section === 'general' && profile && (
         <div className="space-y-4">
+          <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-base font-bold">Account & Local-First Sync</h2>
+              </div>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">
+                {authSession?.user.isGuest ? 'Guest (Offline)' : authSession?.user.role || 'guest'}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--vf-text-muted)]">
+              {authSession?.user.email
+                ? `Signed in as ${authSession.user.email} (${authSession.status})`
+                : 'Running in offline-first Guest Mode. All data stays local in IndexedDB.'}{' '}
+              • Last cloud sync: {getLastSuccessfulSyncAt() ? 'Synced' : 'Local-only'}
+            </p>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(true)}
+                className="min-h-[44px] rounded-xl bg-emerald-500 text-slate-950 font-semibold"
+              >
+                Account & Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMigrationModal(true)}
+                className="min-h-[44px] rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] font-semibold"
+              >
+                Founder Migration
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPrivacyModal(true)}
+              className="text-xs text-emerald-400 underline"
+            >
+              View Privacy Policy, Terms of Use (Draft) & Storage Details
+            </button>
+          </div>
+
           <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-3">
             <h2 className="text-base font-bold">Personal Details</h2>
             <div className="grid grid-cols-2 gap-3 text-xs">
@@ -846,13 +899,13 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
         <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Smartphone className="w-5 h-5 text-emerald-400" />
-            <h2 className="text-base font-bold">Install VISHAL FIT on iPhone 15 Pro Max</h2>
+            <h2 className="text-base font-bold">Install Personall Fitness on iPhone 15 Pro Max</h2>
           </div>
           <ol className="list-decimal list-inside space-y-2 text-xs leading-relaxed text-[var(--vf-text-muted)]">
             <li>Open the live HTTPS URL in <strong>Safari</strong> on your iPhone (not an in-app browser).</li>
             <li>Tap the <strong>Share</strong> button (square with upward arrow) in Safari&apos;s bottom toolbar.</li>
             <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-            <li>Confirm the name <strong>VISHAL FIT</strong> and tap <strong>Add</strong>.</li>
+            <li>Confirm the name <strong>Personall</strong> and tap <strong>Add</strong>.</li>
             <li>Launch from your Home Screen icon for full-screen standalone mode and offline workout logging.</li>
           </ol>
         </div>
@@ -868,6 +921,29 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
       )}
 
       {showShowcase && <ShowcaseModeModal onClose={() => setShowShowcase(false)} />}
+
+      <AuthModal
+        open={showAuthModal}
+        initialScreen={authSession?.user.isGuest ? 'welcome' : 'account_settings'}
+        session={authSession}
+        onSessionChange={setAuthSession}
+        onClose={() => setShowAuthModal(false)}
+        onOpenPrivacy={() => {
+          setShowAuthModal(false);
+          setShowPrivacyModal(true);
+        }}
+      />
+
+      <FounderMigrationModal
+        open={showMigrationModal}
+        founderUserId={authSession?.user.id || 'founder-local'}
+        onClose={() => setShowMigrationModal(false)}
+      />
+
+      <PrivacyAndLegalModal
+        open={showPrivacyModal}
+        onClose={() => setShowPrivacyModal(false)}
+      />
     </div>
   );
 };

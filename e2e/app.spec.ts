@@ -73,6 +73,16 @@ test.describe('VISHAL FIT iPhone 15 Pro Max E2E', () => {
     await page.getByRole('button', { name: 'Toggle dark or light mode' }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
 
+    // 8. Phase 1 Account & Sign In + Privacy modal
+    await page.getByRole('main').getByRole('button', { name: 'Profile', exact: true }).click();
+    await page.getByRole('button', { name: 'Account & Sign In' }).click();
+    await expect(page.getByRole('heading', { name: 'Personall Account' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close account modal' }).click();
+
+    await page.getByRole('button', { name: /View Privacy Policy/i }).click();
+    await expect(page.getByRole('heading', { name: 'Privacy & Terms (Draft)' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close privacy and legal modal' }).click();
+
     expect(errors).toEqual([]);
   });
 });

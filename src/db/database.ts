@@ -1,6 +1,12 @@
 import Dexie, { type Table } from 'dexie';
 import { SEED_ALTERNATIVES, SEED_EXERCISES } from '../data/exercises';
 import type {
+  LocalAuthAccount,
+  PrivacyConsentRecord,
+  SyncConflict,
+  SyncOutboxItem,
+} from '../types/auth';
+import type {
   AuditEvent,
   BodyMeasurement,
   CardioLog,
@@ -48,6 +54,10 @@ export class VishalFitDB extends Dexie {
   exercisePreferences!: Table<ExercisePreference, string>;
   exerciseSubstitutions!: Table<ExerciseSubstitution, string>;
   gymCrowdingObservations!: Table<GymCrowdingObservation, string>;
+  authAccounts!: Table<LocalAuthAccount, string>;
+  syncOutbox!: Table<SyncOutboxItem, string>;
+  syncConflicts!: Table<SyncConflict, string>;
+  privacyConsents!: Table<PrivacyConsentRecord, string>;
   programmes!: Table<Programme, string>;
   programmeWeeks!: Table<ProgrammeWeek, string>;
   workoutTemplates!: Table<WorkoutTemplate, string>;
@@ -250,6 +260,14 @@ export class VishalFitDB extends Dexie {
           ]);
         }
       });
+
+    // Version 6 migration: Phase 1 Auth, Sync Outbox, Conflict Resolution & Privacy Consents
+    this.version(6).stores({
+      authAccounts: 'id, &email, role',
+      syncOutbox: 'id, userId, entityType, entityId, status, idempotencyKey, createdAt',
+      syncConflicts: 'id, userId, entityType, entityId, resolved, createdAt',
+      privacyConsents: 'id, userId',
+    });
   }
 }
 

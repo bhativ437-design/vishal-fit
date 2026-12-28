@@ -554,7 +554,201 @@ describe('Personall Fitness Science, Warm-up, Plateau, Navigator & Metrics', () 
     const settingsList = await db.userSettings.toArray();
     expect(settingsList.length).toBeGreaterThanOrEqual(1);
     expect(settingsList[0]?.theme).toBe('dark');
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
+    await db.close();
+  });
+});
+
+describe('Phase 1 — Authentication, Cross-User Isolation, Sync & Founder Migration', () => {
+  it('enforces controlled registration modes, email verification, password reset, lockout & deletion', async () => {
+    const {
+      deleteUserAccount,
+      loginAccount,
+      registerAccount,
+      requestPasswordReset,
+      resetPasswordWithToken,
+      setRegistrationMode,
+      verifyEmailWithToken,
+    } = await import('./authEngine');
+
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+
+    // Default founder_only blocks non-founder registration
+    setRegistrationMode('founder_only');
+    const blocked = await registerAccount(
+      {
+        email: 'random@example.com',
+        password: 'StrongPassword123',
+        acceptedPrivacy: true,
+        acceptedTerms: true,
+      },
+      db
+    );
+    expect(blocked.ok).toBe(false);
+
+    // Invite-only allows valid invite code
+    setRegistrationMode('invite_only');
+    const reg = await registerAccount(
+      {
+        email: 'usera@example.com',
+        password: 'StrongPassword123',
+        inviteCode: 'PERSONALL-BETA',
+        acceptedPrivacy: true,
+        acceptedTerms: true,
+      },
+      db
+    );
+    expect(reg.ok).toBe(true);
+    expect(reg.session?.user.emailVerified).toBe(false);
+
+    // Verify email
+    const vfy = await verifyEmailWithToken(
+      reg.session!.user.id,
+      reg.verificationTokenPreview!,
+      db
+    );
+    expect(vfy.ok).toBe(true);
+    expect(vfy.session?.user.emailVerified).toBe(true);
+
+    // Duplicate registration returns enumeration-safe failure
+    const dup = await registerAccount(
+      {
+        email: 'usera@example.com',
+        password: 'StrongPassword123',
+        inviteCode: 'PERSONALL-BETA',
+        acceptedPrivacy: true,
+        acceptedTerms: true,
+      },
+      db
+    );
+    expect(dup.ok).toBe(false);
+
+    // Rate limiting after 5 failed attempts
+    for (let i = 0; i < 5; i++) {
+      const bad = await loginAccount({ email: 'usera@example.com', password: 'WrongPassword1' }, db);
+      expect(bad.ok).toBe(false);
+    }
+    const locked = await loginAccount({ email: 'usera@example.com', password: 'StrongPassword123' }, db);
+    expect(locked.ok).toBe(false);
+    expect(locked.message).toContain('Too many failed attempts');
+
+    // Password reset clears lockout and updates password
+    const resetReq = await requestPasswordReset('usera@example.com', db);
+    expect(resetReq.ok).toBe(true);
+    const resetDone = await resetPasswordWithToken(
+      'usera@example.com',
+      resetReq.resetTokenPreview!,
+      'NewStrongPass99',
+      db
+    );
+    expect(resetDone.ok).toBe(true);
+
+    const relogin = await loginAccount({ email: 'usera@example.com', password: 'NewStrongPass99' }, db);
+    expect(relogin.ok).toBe(true);
+
+    await deleteUserAccount(reg.session!.user.id, db);
+    expect(await db.authAccounts.count()).toBe(0);
+    await db.close();
+  });
+
+  it('enforces cross-user isolation and conflict-safe idempotent sync', async () => {
+    const {
+      assertRecordOwnership,
+      enqueueSyncChange,
+      flushSyncOutbox,
+      resolveSyncConflict,
+    } = await import('./syncEngine');
+
+    expect(assertRecordOwnership('user-a', 'user-a', 'registered_user')).toBe(true);
+    expect(assertRecordOwnership('user-a', 'user-b', 'registered_user')).toBe(false);
+    expect(assertRecordOwnership('user-a', 'user-b', 'administrator')).toBe(false);
+
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+
+    const first = await enqueueSyncChange(
+      {
+        userId: 'user-a',
+        entityType: 'workout_session',
+        entityId: 'ws-100',
+        operation: 'upsert',
+        payload: { id: 'ws-100', status: 'completed' },
+        recordVersion: 1,
+      },
+      db
+    );
+    expect(first.queued).toBe(true);
+
+    // Duplicate idempotencyKey skipped
+    const dup = await enqueueSyncChange(
+      {
+        userId: 'user-a',
+        entityType: 'workout_session',
+        entityId: 'ws-100',
+        operation: 'upsert',
+        payload: { id: 'ws-100', status: 'completed' },
+        recordVersion: 1,
+      },
+      db
+    );
+    expect(dup.duplicateSkipped).toBe(true);
+
+    // Conflict detected without silent overwrite
+    const flushRes = await flushSyncOutbox(
+      'user-a',
+      {
+        async pushRecord() {
+          return {
+            ok: false,
+            conflict: true,
+            remoteVersion: 2,
+            remotePayloadJson: JSON.stringify({ id: 'ws-100', status: 'remote' }),
+          };
+        },
+      },
+      db
+    );
+    expect(flushRes.conflicts).toBe(1);
+    const conflicts = await db.syncConflicts.toArray();
+    expect(conflicts).toHaveLength(1);
+
+    await resolveSyncConflict(conflicts[0]!.id, 'keep_local', db);
+    const outboxAfter = await db.syncOutbox.toArray();
+    expect(outboxAfter[0]?.recordVersion).toBe(3);
+    expect(outboxAfter[0]?.status).toBe('pending');
+    await db.close();
+  });
+
+  it('executes founder migration with backup-first, duplicate skip, and rollback', async () => {
+    const {
+      executeFounderMigration,
+      previewFounderMigration,
+      rollbackFounderMigration,
+    } = await import('./founderMigration');
+
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+    await seedDatabaseIfEmpty(db);
+
+    const preview = await previewFounderMigration(db);
+    expect(preview.programmes).toBeGreaterThanOrEqual(1);
+
+    await expect(executeFounderMigration('founder-1', false, db)).rejects.toThrow();
+
+    const res = await executeFounderMigration('founder-1', true, db);
+    expect(res.backupExported).toBe(true);
+    expect(res.verifiedCount).toBe(res.queuedCount);
+
+    const second = await executeFounderMigration('founder-1', true, db);
+    expect(second.queuedCount).toBe(0);
+    expect(second.duplicatesSkipped).toBe(res.verifiedCount);
+
+    const rolledBack = await rollbackFounderMigration('founder-1', db);
+    expect(rolledBack).toBe(res.verifiedCount);
     await db.close();
   });
 });
