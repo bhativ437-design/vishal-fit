@@ -43,8 +43,13 @@ export const WORKOUT_MODE_META: Record<
 export function buildWorkoutPlanForMode(
   template: WorkoutTemplate,
   week: ProgrammeWeek | undefined,
-  mode: WorkoutMode
+  mode: WorkoutMode,
+  options?: {
+    customMinutes?: number;
+    historicalMinutesPerSet?: number;
+  }
 ): ComputedWorkoutPlan {
+  const minPerSet = options?.historicalMinutesPerSet ?? 2.5;
   const applyWeekSetOverride = (ex: TemplateExerciseTarget): TemplateExerciseTarget => {
     if (week?.workingSetOverride != null && !ex.preserveWeek1Sets) {
       return { ...ex, targetSets: week.workingSetOverride };
@@ -56,12 +61,39 @@ export function buildWorkoutPlanForMode(
     .sort((a, b) => a.order - b.order)
     .map(applyWeekSetOverride);
 
+  if (options?.customMinutes && options.customMinutes > 0) {
+    const targetMin = Math.max(15, options.customMinutes);
+    const preMin = targetMin >= 25 ? Math.min(5, template.cardio.preWeightsCyclingMin) : 0;
+    let remainingForLifts = Math.max(10, targetMin - preMin);
+    const exercises: TemplateExerciseTarget[] = [];
+    for (const ex of sorted) {
+      const exCost = ex.targetSets * minPerSet;
+      if (exercises.length === 0 || remainingForLifts >= exCost) {
+        exercises.push(ex);
+        remainingForLifts -= exCost;
+      }
+    }
+    const postCycle = remainingForLifts >= 10 ? Math.min(10, template.cardio.postWeightsCyclingMin) : 0;
+    const totalSets = exercises.reduce((acc, e) => acc + e.targetSets, 0);
+    return {
+      mode,
+      exercises,
+      cardio: {
+        preWeightsCyclingMin: preMin,
+        postWeightsCyclingMin: postCycle,
+        postWeightsTreadmillMin: 0,
+      },
+      estimatedDurationMin: Math.round(preMin + totalSets * minPerSet + postCycle),
+      modeNote: `Custom ${targetMin}-minute plan (${exercises.length} priority exercises).`,
+    };
+  }
+
   if (mode === 'full') {
     const cardio = { ...template.cardio };
     const totalSets = sorted.reduce((acc, e) => acc + e.targetSets, 0);
     const est = Math.round(
       cardio.preWeightsCyclingMin +
-        totalSets * 2.5 +
+        totalSets * minPerSet +
         cardio.postWeightsCyclingMin +
         cardio.postWeightsTreadmillMin
     );

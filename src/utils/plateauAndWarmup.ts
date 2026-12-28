@@ -170,3 +170,44 @@ export function computeMuscleBalance(
     indirectSets: indirect.get(m) ?? 0,
   }));
 }
+
+export interface DeloadRecommendation {
+  recommended: boolean;
+  level: 'none' | 'light_session' | 'conservative_deload';
+  rationale: string;
+}
+
+export function suggestConservativeDeload(params: {
+  recentReadiness?: number; // 1..5
+  recentSoreness?: number; // 1..5 (5 = very sore)
+  sleepHours?: number;
+  plateauCount: number;
+}): DeloadRecommendation {
+  const lowReadiness = params.recentReadiness !== undefined && params.recentReadiness <= 2;
+  const highSoreness = params.recentSoreness !== undefined && params.recentSoreness >= 4;
+  const lowSleep = params.sleepHours !== undefined && params.sleepHours < 6;
+
+  if ((lowReadiness && highSoreness) || (lowReadiness && lowSleep)) {
+    return {
+      recommended: true,
+      level: 'light_session',
+      rationale:
+        'Self-reported low readiness combined with soreness/short sleep. Consider Compact/Minimum mode or a recovery walk today (non-clinical decision aid).',
+    };
+  }
+
+  if (params.plateauCount >= 2 && (highSoreness || lowReadiness)) {
+    return {
+      recommended: true,
+      level: 'conservative_deload',
+      rationale:
+        'Multiple flat comparable sessions alongside elevated fatigue. Consider reducing working sets by 1 set or keeping 3–4 RIR this week.',
+    };
+  }
+
+  return {
+    recommended: false,
+    level: 'none',
+    rationale: 'Recovery signals and progression look steady; continue planned working sets.',
+  };
+}

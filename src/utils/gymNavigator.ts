@@ -11,6 +11,9 @@ export interface GymNavigatorPlan {
   proposedExercises: ExerciseSession[];
   reorderedCount: number;
   swappedCount: number;
+  estimatedRevisedMinutes: number;
+  shortenedFallbackSuggestion: string | null;
+  availabilityDisclaimer: string;
   summary: string;
 }
 
@@ -86,10 +89,26 @@ export function buildGymNavigatorPlan(params: {
     (es, idx) => ({ ...es, order: idx + 1 })
   );
 
+  const remainingSets = [...freeRemaining, ...resolvedBlocked].reduce(
+    (acc, es) => acc + es.targetSets,
+    0
+  );
+  const estimatedRevisedMinutes = Math.round(remainingSets * 2.5 + 5);
+  const unswappedBlockedCount = resolvedBlocked.filter(
+    (es) => exMap.get(es.exerciseId)?.requiredEquipmentIds.some((id) => occupiedSet.has(id))
+  ).length;
+
   return {
     proposedExercises: combined,
     reorderedCount: freeRemaining.length > 0 && blockedRemaining.length > 0 ? freeRemaining.length : 0,
     swappedCount,
-    summary: `Moved ${freeRemaining.length} free-equipment exercises first and prepared ${swappedCount} confirmed-equipment swaps for occupied gear.`,
+    estimatedRevisedMinutes,
+    shortenedFallbackSuggestion:
+      unswappedBlockedCount > 0
+        ? `Some occupied machines had no free swap (${unswappedBlockedCount}). Consider switching to Compact/Express mode or skipping blocked isolations.`
+        : null,
+    availabilityDisclaimer:
+      'Equipment occupancy reflects only what you reported in this session; no live gym availability is claimed.',
+    summary: `Moved ${freeRemaining.length} free-equipment exercises first and prepared ${swappedCount} confirmed-equipment swaps (~${estimatedRevisedMinutes} min remaining).`,
   };
 }

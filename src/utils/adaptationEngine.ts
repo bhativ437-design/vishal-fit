@@ -289,7 +289,13 @@ export function analyzeCrowdingPatterns(
     observations.reduce((acc, o) => acc + o.waitMinutes, 0) / observations.length;
   if (avgWait >= 5) {
     insights.push(
-      `Average reported machine wait time is ${avgWait.toFixed(0)} minutes; consider dumbbell alternatives during peak hours.`
+      `Average reported machine wait time is ${avgWait.toFixed(0)} minutes (n=${observations.length}); consider dumbbell alternatives during peak hours.`
+    );
+  }
+
+  if (observations.length < 6 && insights.length > 0) {
+    insights.push(
+      `Sample size: ${observations.length} visits logged — treat patterns as preliminary until 6+ observations are recorded.`
     );
   }
 

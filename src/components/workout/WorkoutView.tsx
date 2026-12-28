@@ -385,8 +385,10 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
       updatedAt: now,
     });
 
-    // Check and record Personal Records from completed sets
-    const completedSets = (sessionSetLogs ?? []).filter((s) => s.completed);
+    // Check and record Personal Records from completed working sets (exclude warm-ups)
+    const completedSets = (sessionSetLogs ?? []).filter(
+      (s) => s.completed && s.setType !== 'warmup'
+    );
     const byExercise = new Map<string, SetLog[]>();
     for (const s of completedSets) {
       const arr = byExercise.get(s.exerciseId) ?? [];
@@ -403,6 +405,11 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
         if (cur.weightMethod === 'timed') {
           return (cur.durationSec ?? 0) > (best.durationSec ?? 0) ? cur : best;
         }
+        if (cur.weightMethod === 'assistance_weight') {
+          if (cur.weightKg < best.weightKg) return cur;
+          if (cur.weightKg === best.weightKg && cur.reps > best.reps) return cur;
+          return best;
+        }
         if (cur.weightKg > best.weightKg) return cur;
         if (cur.weightKg === best.weightKg && cur.reps > best.reps) return cur;
         return best;
@@ -412,9 +419,13 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
         !existingPr ||
         (bestSet.weightMethod === 'timed'
           ? (bestSet.durationSec ?? 0) > (existingPr.durationSec ?? 0)
-          : bestSet.weightKg > existingPr.weightKg ||
-            (bestSet.weightKg === existingPr.weightKg &&
-              bestSet.reps > existingPr.reps));
+          : bestSet.weightMethod === 'assistance_weight'
+            ? bestSet.weightKg < existingPr.weightKg ||
+              (bestSet.weightKg === existingPr.weightKg &&
+                bestSet.reps > existingPr.reps)
+            : bestSet.weightKg > existingPr.weightKg ||
+              (bestSet.weightKg === existingPr.weightKg &&
+                bestSet.reps > existingPr.reps));
 
       if (isBetter) {
         const ex = exerciseMap.get(exerciseId);
@@ -425,9 +436,11 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
           recordType:
             bestSet.weightMethod === 'timed'
               ? 'max_duration'
-              : bestSet.weightKg > (existingPr?.weightKg ?? 0)
-                ? 'max_weight'
-                : 'max_reps_at_weight',
+              : bestSet.weightMethod === 'assistance_weight'
+                ? 'assistance_reduction'
+                : bestSet.weightKg > (existingPr?.weightKg ?? 0)
+                  ? 'max_weight'
+                  : 'max_reps_at_weight',
           weightKg: bestSet.weightKg,
           reps: bestSet.reps,
           durationSec: bestSet.durationSec,

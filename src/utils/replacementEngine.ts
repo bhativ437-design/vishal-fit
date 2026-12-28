@@ -33,6 +33,9 @@ export interface ReplacementInput {
   originalTargetSets: number;
   originalTargetRepsMin: number;
   originalTargetRepsMax: number;
+  experienceLevel?: 'complete_beginner' | 'beginner' | 'intermediate' | 'advanced';
+  recoveryStatus?: 'good' | 'moderate' | 'poor';
+  remainingMinutes?: number;
 }
 
 export function isExerciseEquipmentAvailable(
@@ -148,6 +151,24 @@ export function rankReplacementCandidates(
     ) {
       score += 20;
       reasons.push('Simple beginner-friendly setup');
+    }
+
+    if (
+      (input.experienceLevel === 'complete_beginner' || input.experienceLevel === 'beginner') &&
+      (ex.complexity ?? 1) <= 1
+    ) {
+      score += 10;
+      reasons.push('Matches beginner-friendly complexity');
+    }
+
+    if (input.recoveryStatus === 'poor' && (ex.complexity ?? 1) <= 1) {
+      score += 12;
+      reasons.push('Controlled stability for lower recovery day');
+    }
+
+    if (input.remainingMinutes !== undefined && input.remainingMinutes <= 25 && ex.defaultRestSec <= 60) {
+      score += 10;
+      reasons.push('Shorter rest fits remaining time');
     }
 
     const candidateHistory = input.historicalSets

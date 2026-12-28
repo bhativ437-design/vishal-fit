@@ -858,3 +858,107 @@ describe('Phase 2 — Personalised Onboarding & Programme Recommender', () => {
     await db.close();
   });
 });
+
+describe('Phase 4 — Adaptive Training Intelligence', () => {
+  it('scores replacement candidates with experience, recovery, and remaining time context', async () => {
+    const { SEED_EXERCISES, SEED_ALTERNATIVES } = await import('../data/exercises');
+    const { SEED_EQUIPMENT } = await import('../data/seedData');
+    const { rankReplacementCandidates } = await import('./replacementEngine');
+
+    const orig = SEED_EXERCISES.find((e) => e.id === 'ex-lat-pulldown')!;
+    const res = rankReplacementCandidates({
+      originalExercise: orig,
+      reason: 'Machine occupied',
+      currentSessionExerciseIds: [orig.id],
+      allExercises: SEED_EXERCISES,
+      equipmentList: SEED_EQUIPMENT,
+      preferences: [],
+      alternatives: SEED_ALTERNATIVES,
+      historicalSets: [],
+      originalTargetSets: 3,
+      originalTargetRepsMin: 8,
+      originalTargetRepsMax: 12,
+      experienceLevel: 'beginner',
+      recoveryStatus: 'poor',
+      remainingMinutes: 20,
+    });
+
+    expect(res.candidates.length).toBeGreaterThan(0);
+    expect(
+      res.candidates.some(
+        (c) =>
+          c.reasonForRecommendation.includes('beginner-friendly') ||
+          c.reasonForRecommendation.includes('lower recovery') ||
+          c.reasonForRecommendation.includes('remaining time')
+      )
+    ).toBe(true);
+  });
+
+  it('computes Gym Navigator revised duration, crowding sample uncertainty, conservative deload, and custom mode duration', async () => {
+    const { SEED_EQUIPMENT } = await import('../data/seedData');
+    const { analyzeCrowdingPatterns } = await import('./adaptationEngine');
+    const { suggestConservativeDeload } = await import('./plateauAndWarmup');
+    const { buildWorkoutPlanForMode } = await import('./workoutModes');
+
+    const insights = analyzeCrowdingPatterns(
+      [
+        {
+          id: 'c1',
+          date: '2026-12-28',
+          dayOfWeek: 1,
+          arrivalTime: '19:30',
+          crowdLevel: 5,
+          occupiedEquipmentIds: ['eq-pec-deck'],
+          waitMinutes: 8,
+          replacedExerciseIds: [],
+          createdAt: '2026-12-28T14:00:00Z',
+          updatedAt: '2026-12-28T14:00:00Z',
+        },
+        {
+          id: 'c2',
+          date: '2026-12-29',
+          dayOfWeek: 1,
+          arrivalTime: '19:45',
+          crowdLevel: 4,
+          occupiedEquipmentIds: ['eq-pec-deck'],
+          waitMinutes: 6,
+          replacedExerciseIds: [],
+          createdAt: '2026-12-29T14:00:00Z',
+          updatedAt: '2026-12-29T14:00:00Z',
+        },
+        {
+          id: 'c3',
+          date: '2026-12-30',
+          dayOfWeek: 3,
+          arrivalTime: '20:00',
+          crowdLevel: 3,
+          occupiedEquipmentIds: [],
+          waitMinutes: 5,
+          replacedExerciseIds: [],
+          createdAt: '2026-12-30T14:00:00Z',
+          updatedAt: '2026-12-30T14:00:00Z',
+        },
+      ],
+      SEED_EQUIPMENT
+    );
+    expect(insights.some((i) => i.includes('Sample size: 3'))).toBe(true);
+
+    const deload = suggestConservativeDeload({
+      recentReadiness: 2,
+      recentSoreness: 4,
+      sleepHours: 5.5,
+      plateauCount: 1,
+    });
+    expect(deload.recommended).toBe(true);
+    expect(deload.level).toBe('light_session');
+
+    const custom = buildWorkoutPlanForMode(
+      SEED_TEMPLATES[0]!,
+      SEED_PROGRAMME_WEEKS[1],
+      'full',
+      { customMinutes: 25, historicalMinutesPerSet: 2.5 }
+    );
+    expect(custom.estimatedDurationMin).toBeLessThanOrEqual(30);
+    expect(custom.exercises.length).toBeGreaterThanOrEqual(1);
+  });
+});

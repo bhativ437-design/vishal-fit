@@ -633,11 +633,17 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
               onClick={async () => {
                 const todayStr = getKolkataTodayStr();
                 const now = new Date().toISOString();
+                const kolkataTime = new Intl.DateTimeFormat('en-GB', {
+                  timeZone: 'Asia/Kolkata',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: false,
+                }).format(new Date());
                 await db.gymCrowdingObservations.put({
                   id: `crowd-${Date.now()}`,
                   date: todayStr,
                   dayOfWeek: getDayOfWeekFromStr(todayStr),
-                  arrivalTime: '19:30',
+                  arrivalTime: kolkataTime,
                   crowdLevel,
                   occupiedEquipmentIds: (equipment ?? [])
                     .filter((e) => e.status === 'temporarily_occupied')
