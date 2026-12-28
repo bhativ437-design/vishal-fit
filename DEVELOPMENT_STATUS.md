@@ -1,0 +1,60 @@
+# Personall Fitness — Central Development Status
+
+**Last Updated:** 2026-12-28T20:15:34+05:30 (Asia/Kolkata)  
+**Active Stage:** Stage A — Founder Personal Beta (with isolated Stage B Showcase Mode & Stage C architecture/documentation)  
+**Production URL:** `https://bhativ437-design.github.io/vishal-fit/`  
+**Current Baseline Commit:** `8f2f4f62` (`feat: upgrade to Personall Fitness (Stage A/B/C)`)  
+**Database:** `VishalFitDB` (IndexedDB via Dexie.js, Schema `v5`)  
+**Operating Cost:** \$0.00 (100% local-first client storage + Workbox PWA + GitHub Pages static hosting)
+
+---
+
+## 1. Governance & Non-Negotiable Rules
+
+All future phases follow the **Personall Fitness Master Product Development Rules**:
+
+- **Phase-Gated Execution:** Execute only the explicitly requested phase; never proceed automatically to the next phase.
+- **Zero-Cost Policy:** \$0 additional expenditure for founder beta and controlled testing. No paid APIs, cloud databases, auth providers, billing, or auto-renewing trials. Any external service introduced later must first have its free-tier limits, overage risks, terms, portability, and security documented.
+- **Data & PWA Preservation:** Preserve `VishalFitDB` user records, workout history, programmes, preferences, measurements, and the existing GitHub Pages origin/manifest identity (`id`, `start_url`, `scope`). Always use versioned Dexie migrations with a documented rollback strategy.
+- **Scientific & Metric Integrity:** Traceable citations (title, author/organisation, publication date, DOI/URL, findings, applicability, limitations, verification date, reviewer status) with clear separation between peer-reviewed evidence and implementation heuristics. No fabricated citations, metrics, or reviews.
+- **Quality Targets (Not Certifications):** Targeting WCAG 2.2 AA accessibility, applicable OWASP security guidance, offline reliability, and explainable recommendations. No regulatory compliance or third-party security certification is claimed unless independently verified.
+- **Commercial Controls:** Public user registration, payments, and paid subscriptions remain **inactive**.
+
+---
+
+## 2. Current Baseline Inventory (Verified at Commit `8f2f4f62`)
+
+### Implemented & Verified (Automated Checks)
+- **Branding & PWA Assets:** `Personall Fitness` / `Personall`, original SVG/PNG icons (`public/logo-dark.svg`, `public/logo-light.svg`, `public/favicon.svg`, `public/apple-touch-icon.png`, `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/icons/icon-maskable-512.png`), `BRAND_GUIDELINES.md`.
+- **Database & Migrations:** Dexie `v1`–`v5` (`VishalFitDB`), preserving all user data across upgrades, plus JSON backup export/import with duplicate protection.
+- **Core Fitness Engines:**
+  - Mon–Fri revised split (`Pull`, `Legs`, `Push`, `Lower Body & Core`, `Upper Body`, `Sat/Sun Rest`) with Week 1 2-set overrides (`src/data/seedData.ts`, `src/utils/workoutModes.ts`).
+  - Double-progression engine (`src/utils/progression.ts`), movement-pattern replacement engine (`src/utils/replacementEngine.ts`), live workout adaptation (`src/utils/adaptationEngine.ts`), Gym Navigator (`src/utils/gymNavigator.ts`), warm-up & plateau detection (`src/utils/plateauAndWarmup.ts`), and metrics/integrity checks (`src/utils/metrics.ts`).
+  - Local Smart Coach + zero-cost ChatGPT clipboard/JSON handoff (`src/utils/coachEngine.ts`, `src/utils/chatgptWorkflow.ts`).
+- **UI & Documentation:**
+  - 5-tab mobile-first navigation (`Home`, `Workout`, `Coach`, `Progress`, `Profile`), interactive front/back SVG muscle map (`src/components/common/MuscleMapSvg.tsx`), Personall Science view (`src/components/science/ScienceView.tsx`), isolated Stage B Showcase Mode (`src/components/showcase/ShowcaseModeModal.tsx`), and Beta/Passport view (`src/components/feedback/BetaAndPassportView.tsx`).
+  - Documentation: `README.md`, `BRAND_GUIDELINES.md`, `EVIDENCE.md`, `docs/PRODUCT_OVERVIEW.md`, `docs/SECURITY_AND_PRIVACY.md`, `docs/METRIC_DEFINITIONS.md`, `docs/KNOWN_LIMITATIONS.md`.
+
+### Latest Verification Snapshot
+- `npm run lint`: Passed (`0` errors, `0` warnings).
+- `npm test`: `19/19` unit tests passed (`src/utils/fitness.test.ts`).
+- `npm run build`: `tsc --noEmit && vite build` passed (`PWA v2.0.0`, `dist/sw.js` & `dist/manifest.webmanifest` generated).
+- `npm run test:e2e`: Chromium (`430×932`) `1/1` passed; WebKit (`430×932`) `1/1` passed.
+- Live Deployment: GitHub Actions run `52287825994` (`success`); `HTTP/2 200` verified on `/vishal-fit/`, `/vishal-fit/manifest.webmanifest`, and `/vishal-fit/sw.js`.
+
+---
+
+## 3. Known Limitations & Pending Future Phases
+
+- **Physical Hardware:** Automated tests ran in Playwright Chromium and WebKit (`430×932`); physical iPhone 15 Pro Max Safari standalone testing is performed by the founder.
+- **Third-Party Audits:** No formal external WCAG 2.2 AA, OWASP, or trademark/IP legal clearance has been conducted.
+- **Inactive Commercial Features:** Multi-user cloud sync, public registration, and payments/subscriptions are intentionally disabled under the \$0 founder beta policy.
+
+---
+
+## 4. Phase Log
+
+| Phase | Name | Status | Commit | Notes |
+| --- | --- | --- | --- | --- |
+| Baseline | Personall Fitness Stage A/B/C Upgrade | Complete | `8f2f4f62` | Deployed to GitHub Pages; all 19 unit tests + 2 E2E suites green. |
+| Governance | Master Product Development Rules & `DEVELOPMENT_STATUS.md` | Complete | Recorded in repo | Rules acknowledged; awaiting explicit Phase 1 instruction. |
