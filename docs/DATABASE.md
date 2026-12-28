@@ -6,6 +6,7 @@ Engine: **IndexedDB via Dexie.js** (`src/db/database.ts`).
 
 - **Version 1:** Initialises all 21 object stores with primary key `id` and secondary indexes.
 - **Version 2:** Adds compound index `[programmeId+scheduledDate]` on `workoutSessions` and backfills `stepTarget = 8000` on `userSettings`.
+- **Version 3:** Migrates Month 01 `workoutTemplates` in-place to the revised weekly split (Mon: Pull, Tue: Legs, Wed: Push, Thu: Lower Body & Core, Fri: Upper Body) while preserving all existing user data and workout history.
 
 ## Tables
 

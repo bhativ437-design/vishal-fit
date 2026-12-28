@@ -64,30 +64,38 @@ describe('Date & 4-Week Programme Scheduling', () => {
 });
 
 describe('Week 1 Overrides & Workout Modes', () => {
+  it('assigns revised weekly split: Mon=Pull, Tue=Legs, Wed=Push, Thu=Lower, Fri=Upper', () => {
+    expect(SEED_TEMPLATES.find((t) => t.dayOfWeek === 1)?.title).toContain('Pull');
+    expect(SEED_TEMPLATES.find((t) => t.dayOfWeek === 2)?.title).toContain('Legs');
+    expect(SEED_TEMPLATES.find((t) => t.dayOfWeek === 3)?.title).toContain('Push');
+    expect(SEED_TEMPLATES.find((t) => t.dayOfWeek === 4)?.title).toContain('Lower Body & Core');
+    expect(SEED_TEMPLATES.find((t) => t.dayOfWeek === 5)?.title).toContain('Upper Body');
+  });
+
   it('applies 2-set Week 1 override while preserving calf raises and timed carries', () => {
-    const wed = SEED_TEMPLATES.find((t) => t.dayOfWeek === 3)!;
-    const fri = SEED_TEMPLATES.find((t) => t.dayOfWeek === 5)!;
+    const tueLegs = SEED_TEMPLATES.find((t) => t.dayOfWeek === 2)!;
+    const thuLower = SEED_TEMPLATES.find((t) => t.dayOfWeek === 4)!;
     const wk1 = SEED_PROGRAMME_WEEKS[0]!;
     const wk2 = SEED_PROGRAMME_WEEKS[1]!;
 
-    const wedWk1 = buildWorkoutPlanForMode(wed, wk1, 'full');
-    expect(wedWk1.exercises.find((e) => e.exerciseId === 'ex-inclined-leg-press')?.targetSets).toBe(2);
-    expect(wedWk1.exercises.find((e) => e.exerciseId === 'ex-standing-db-calf-raise')?.targetSets).toBe(3);
+    const legsWk1 = buildWorkoutPlanForMode(tueLegs, wk1, 'full');
+    expect(legsWk1.exercises.find((e) => e.exerciseId === 'ex-inclined-leg-press')?.targetSets).toBe(2);
+    expect(legsWk1.exercises.find((e) => e.exerciseId === 'ex-standing-db-calf-raise')?.targetSets).toBe(3);
 
-    const friWk1 = buildWorkoutPlanForMode(fri, wk1, 'full');
-    expect(friWk1.exercises.find((e) => e.exerciseId === 'ex-farmers-carry')?.targetSets).toBe(3);
+    const lowerWk1 = buildWorkoutPlanForMode(thuLower, wk1, 'full');
+    expect(lowerWk1.exercises.find((e) => e.exerciseId === 'ex-farmers-carry')?.targetSets).toBe(3);
 
-    const wedWk2 = buildWorkoutPlanForMode(wed, wk2, 'full');
-    expect(wedWk2.exercises.find((e) => e.exerciseId === 'ex-inclined-leg-press')?.targetSets).toBe(3);
+    const legsWk2 = buildWorkoutPlanForMode(tueLegs, wk2, 'full');
+    expect(legsWk2.exercises.find((e) => e.exerciseId === 'ex-inclined-leg-press')?.targetSets).toBe(3);
   });
 
   it('builds express and minimum modes without mutating original template', () => {
-    const mon = SEED_TEMPLATES[0]!;
-    const express = buildWorkoutPlanForMode(mon, SEED_PROGRAMME_WEEKS[1], 'express');
-    const minimum = buildWorkoutPlanForMode(mon, SEED_PROGRAMME_WEEKS[1], 'minimum');
+    const monPull = SEED_TEMPLATES.find((t) => t.dayOfWeek === 1)!;
+    const express = buildWorkoutPlanForMode(monPull, SEED_PROGRAMME_WEEKS[1], 'express');
+    const minimum = buildWorkoutPlanForMode(monPull, SEED_PROGRAMME_WEEKS[1], 'minimum');
     expect(express.exercises).toHaveLength(3);
     expect(minimum.exercises).toHaveLength(2);
-    expect(mon.exercises).toHaveLength(6);
+    expect(monPull.exercises).toHaveLength(6);
   });
 });
 
@@ -159,6 +167,62 @@ describe('Dexie Seeding, Backup & Restore, and Programme Validation', () => {
     const summary = await importBackupJson(backup, 'merge', testDb);
     expect(summary.skippedDuplicates).toBeGreaterThan(0);
     await testDb.delete();
+  });
+
+  it('migrates v2 workoutTemplates to revised split without losing existing user data', async () => {
+    const dbName = `MigTestDB_${Date.now()}`;
+    const Dexie = (await import('dexie')).default;
+    const legacy = new Dexie(dbName);
+    legacy.version(2).stores({
+      userProfiles: 'id, updatedAt',
+      userSettings: 'id, activeProgrammeId',
+      equipment: 'id, status, category',
+      exercises: 'id, primaryMuscle, difficulty',
+      exerciseAlternatives: 'id, exerciseId, alternativeExerciseId',
+      programmes: 'id, status, startDate',
+      programmeWeeks: 'id, programmeId, weekNumber',
+      workoutTemplates: 'id, programmeId, dayOfWeek',
+      workoutSessions: 'id, programmeId, templateId, scheduledDate, status, startedAt, [programmeId+scheduledDate]',
+      exerciseSessions: 'id, workoutSessionId, exerciseId, order',
+      setLogs: 'id, workoutSessionId, exerciseSessionId, exerciseId, completedAt',
+      cardioLogs: 'id, workoutSessionId, modality, phase',
+      bodyMeasurements: 'id, date',
+      progressPhotos: 'id, date, pose',
+      dailyHabits: 'id, order, active',
+      habitLogs: 'id, date, habitId, [date+habitId]',
+      dailyCheckIns: 'id, date',
+      personalRecords: 'id, exerciseId, achievedDate, workoutSessionId',
+      reminderSettings: 'id',
+      programmeReports: 'id, programmeId, generatedAt',
+      missedWorkoutLogs: 'id, programmeId, scheduledDate, templateId',
+    });
+    await legacy.open();
+    await legacy.table('userProfiles').put({ id: 'profile-vishal', name: 'Vishal Bhati', onboardingCompleted: true });
+    await legacy.table('workoutSessions').put({ id: 'ws-existing', programmeId: 'prog-month-01', templateId: 'tpl-mon-push', scheduledDate: '2026-12-28', status: 'completed', startedAt: '2026-12-28T14:00:00Z' });
+    await legacy.table('workoutTemplates').bulkPut([
+      { id: 'tpl-mon-push', programmeId: 'prog-month-01', dayOfWeek: 1, dayLabel: 'Monday', title: 'Push — Chest, Shoulders & Triceps', exercises: [] },
+      { id: 'tpl-tue-pull', programmeId: 'prog-month-01', dayOfWeek: 2, dayLabel: 'Tuesday', title: 'Pull — Back, Biceps & Rear Shoulders', exercises: [] },
+      { id: 'tpl-wed-legs', programmeId: 'prog-month-01', dayOfWeek: 3, dayLabel: 'Wednesday', title: 'Legs — Quads, Hamstrings, Glutes & Calves', exercises: [] },
+      { id: 'tpl-thu-upper', programmeId: 'prog-month-01', dayOfWeek: 4, dayLabel: 'Thursday', title: 'Upper Body — Chest, Back, Shoulders & Arms', exercises: [] },
+      { id: 'tpl-fri-lower', programmeId: 'prog-month-01', dayOfWeek: 5, dayLabel: 'Friday', title: 'Lower Body & Core', exercises: [{ exerciseId: 'ex-inclined-leg-press', weightNote: "Use Wednesday's comfortable weight" }] },
+    ]);
+    legacy.close();
+
+    const upgraded = new VishalFitDB(dbName);
+    await upgraded.open();
+
+    expect((await upgraded.userProfiles.get('profile-vishal'))?.onboardingCompleted).toBe(true);
+    expect((await upgraded.workoutSessions.get('ws-existing'))?.status).toBe('completed');
+
+    const tpls = await upgraded.workoutTemplates.toArray();
+    expect(tpls.find((t) => t.dayOfWeek === 1)?.id).toBe('tpl-tue-pull');
+    expect(tpls.find((t) => t.dayOfWeek === 2)?.id).toBe('tpl-wed-legs');
+    expect(tpls.find((t) => t.dayOfWeek === 3)?.id).toBe('tpl-mon-push');
+    expect(tpls.find((t) => t.dayOfWeek === 4)?.id).toBe('tpl-fri-lower');
+    expect(tpls.find((t) => t.dayOfWeek === 5)?.id).toBe('tpl-thu-upper');
+    expect(tpls.find((t) => t.id === 'tpl-fri-lower')?.exercises[0]?.weightNote).toBe("Use Tuesday's comfortable weight");
+
+    await upgraded.delete();
   });
 
   it('validates programme JSON schema', () => {

@@ -86,6 +86,38 @@ export class VishalFitDB extends Dexie {
             if (!s.stepTarget) s.stepTarget = 8000;
           });
       });
+
+    // Version 3 migration: update Month 01 weekly split in-place without resetting user data
+    this.version(3)
+      .stores({})
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString();
+        const splitMap: Record<string, { dayOfWeek: 1 | 2 | 3 | 4 | 5; dayLabel: string }> = {
+          'tpl-tue-pull': { dayOfWeek: 1, dayLabel: 'Monday' },
+          'tpl-wed-legs': { dayOfWeek: 2, dayLabel: 'Tuesday' },
+          'tpl-mon-push': { dayOfWeek: 3, dayLabel: 'Wednesday' },
+          'tpl-fri-lower': { dayOfWeek: 4, dayLabel: 'Thursday' },
+          'tpl-thu-upper': { dayOfWeek: 5, dayLabel: 'Friday' },
+        };
+
+        await tx
+          .table('workoutTemplates')
+          .toCollection()
+          .modify((tpl: WorkoutTemplate) => {
+            const next = splitMap[tpl.id];
+            if (!next) return;
+            tpl.dayOfWeek = next.dayOfWeek;
+            tpl.dayLabel = next.dayLabel;
+            tpl.updatedAt = now;
+            if (tpl.id === 'tpl-fri-lower') {
+              tpl.exercises = tpl.exercises.map((ex) =>
+                ex.exerciseId === 'ex-inclined-leg-press'
+                  ? { ...ex, weightNote: "Use Tuesday's comfortable weight" }
+                  : ex
+              );
+            }
+          });
+      });
   }
 }
 
