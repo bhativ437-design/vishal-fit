@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { db } from '../../db/database';
+import { FLEXIBLE_MEAL_IDEAS, INDIAN_FOOD_LIBRARY } from '../../data/indianFoods';
 import { addDays, getKolkataTodayStr } from '../../utils/date';
 
 export const HabitsView: React.FC = () => {
@@ -26,6 +27,7 @@ export const HabitsView: React.FC = () => {
   const [newHabitCategory, setNewHabitCategory] = useState<
     'training' | 'nutrition' | 'recovery' | 'activity'
   >('nutrition');
+  const [dietFilter, setDietFilter] = useState<'all' | 'vegetarian' | 'eggetarian' | 'vegan'>('all');
 
   const todayCheckIn = checkIns?.find((c) => c.date === todayStr);
   const [sleepHours, setSleepHours] = useState(
@@ -425,6 +427,61 @@ export const HabitsView: React.FC = () => {
           </div>
         </div>
       )}
+
+      <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-3 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold">Indian Food Reference & Meal Ideas</h3>
+          <select
+            aria-label="Diet preference filter"
+            value={dietFilter}
+            onChange={(e) =>
+              setDietFilter(e.target.value as 'all' | 'vegetarian' | 'eggetarian' | 'vegan')
+            }
+            className="min-h-[36px] rounded-lg border border-[var(--vf-border)] bg-[var(--vf-surface-elevated)] px-2"
+          >
+            <option value="all">All</option>
+            <option value="vegetarian">Vegetarian</option>
+            <option value="eggetarian">Eggetarian</option>
+            <option value="vegan">Vegan</option>
+          </select>
+        </div>
+        <p className="text-[11px] text-[var(--vf-text-muted)]">
+          Educational reference from ICMR-NIN IFCT 2017 & USDA (per 100g edible portion; raw vs prepared states noted). Not medical nutrition therapy.
+        </p>
+        <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+          {INDIAN_FOOD_LIBRARY.filter(
+            (f) => dietFilter === 'all' || f.dietTags.includes(dietFilter)
+          ).map((f) => (
+            <div
+              key={f.id}
+              className="rounded-xl bg-[var(--vf-surface-elevated)] px-3 py-2 space-y-0.5"
+            >
+              <div className="flex items-center justify-between font-semibold">
+                <span>{f.name}</span>
+                <span className="text-emerald-400 tabular-nums">
+                  {f.proteinG}g P • {f.energyKcal} kcal
+                </span>
+              </div>
+              <p className="text-[11px] text-[var(--vf-text-muted)]">
+                {f.servingDefinition} ({f.weightState === 'raw_uncooked' ? 'Uncooked/Dry' : 'Prepared/Ready'}) • C {f.carbsG}g • F {f.fatG}g • {f.source}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-1.5 pt-2 border-t border-[var(--vf-border)]">
+          <p className="font-semibold text-[var(--vf-text-muted)]">Flexible Meal Ideas</p>
+          {FLEXIBLE_MEAL_IDEAS.filter(
+            (m) => dietFilter === 'all' || m.diet === dietFilter
+          ).map((m) => (
+            <div key={m.id} className="rounded-xl bg-[var(--vf-surface-elevated)] px-3 py-2">
+              <p className="font-semibold">
+                {m.title} ({m.prepMinutes}m • {m.budget} budget)
+              </p>
+              <p className="text-[11px] text-[var(--vf-text-muted)]">{m.description}</p>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };

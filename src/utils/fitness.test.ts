@@ -1006,3 +1006,34 @@ describe('Phase 5 — Local Coach Intents & Personall Fitness Passport', () => {
     await db.close();
   });
 });
+
+describe('Phase 6 — Indian Food Reference & Manual Health Import', () => {
+  it('validates sourced Indian food reference entries distinguish raw vs prepared weights', async () => {
+    const { INDIAN_FOOD_LIBRARY, FLEXIBLE_MEAL_IDEAS } = await import('../data/indianFoods');
+    expect(INDIAN_FOOD_LIBRARY.length).toBeGreaterThanOrEqual(8);
+    for (const food of INDIAN_FOOD_LIBRARY) {
+      expect(food.source.length).toBeGreaterThan(3);
+      expect(['raw_uncooked', 'prepared_ready']).toContain(food.weightState);
+    }
+    expect(FLEXIBLE_MEAL_IDEAS.some((m) => m.diet === 'vegetarian')).toBe(true);
+    expect(FLEXIBLE_MEAL_IDEAS.some((m) => m.diet === 'vegan')).toBe(true);
+  });
+
+  it('imports manual Apple Health XML and CSV records locally into bodyMeasurements', async () => {
+    const { importManualHealthData } = await import('./healthImport');
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+
+    const xml = `<HealthData><Record type="HKQuantityTypeIdentifierBodyMass" startDate="2026-12-28 08:00:00 +0530" value="103.4"/><Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-28 20:00:00 +0530" value="7200"/></HealthData>`;
+    const xmlRes = await importManualHealthData(xml, db);
+    expect(xmlRes.importedCount).toBe(1);
+    const row = await db.bodyMeasurements.where('date').equals('2026-12-28').first();
+    expect(row?.weightKg).toBe(103.4);
+    expect(row?.steps).toBe(7200);
+
+    const csvRes = await importManualHealthData('2026-12-29,103.1,8100', db);
+    expect(csvRes.importedCount).toBe(1);
+    await db.close();
+  });
+});
