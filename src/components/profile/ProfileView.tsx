@@ -46,6 +46,7 @@ import { AuthModal } from '../auth/AuthModal';
 import { FounderMigrationModal } from '../auth/FounderMigrationModal';
 import { PrivacyAndLegalModal } from '../auth/PrivacyAndLegalModal';
 import { ProgressiveOnboardingModal } from '../common/ProgressiveOnboardingModal';
+import { GrowthAndCommunityModal } from '../social/GrowthAndCommunityModal';
 import type { AuthSession } from '../../types/auth';
 import { enterGuestMode, getActiveSession } from '../../utils/authEngine';
 import { getLastSuccessfulSyncAt } from '../../utils/syncEngine';
@@ -71,6 +72,7 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
   const [showMigrationModal, setShowMigrationModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showGuidedOnboarding, setShowGuidedOnboarding] = useState(false);
+  const [showGrowthModal, setShowGrowthModal] = useState(false);
   const [authSession, setAuthSession] = useState<AuthSession | null>(
     () => getActiveSession() ?? enterGuestMode()
   );
@@ -391,13 +393,22 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
                 Founder Migration
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowPrivacyModal(true)}
-              className="text-xs text-emerald-400 underline"
-            >
-              View Privacy Policy, Terms of Use (Draft) & Storage Details
-            </button>
+            <div className="flex items-center justify-between pt-1">
+              <button
+                type="button"
+                onClick={() => setShowPrivacyModal(true)}
+                className="text-xs text-emerald-400 underline"
+              >
+                Privacy Policy & Terms (Draft)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGrowthModal(true)}
+                className="text-xs text-emerald-400 font-semibold"
+              >
+                Share, Buddies & Referrals →
+              </button>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-[var(--vf-border)] bg-[var(--vf-surface)] p-4 space-y-3">
@@ -973,6 +984,12 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
           }}
         />
       )}
+
+      <GrowthAndCommunityModal
+        open={showGrowthModal}
+        userId={authSession?.user.id || 'user-local'}
+        onClose={() => setShowGrowthModal(false)}
+      />
     </div>
   );
 };

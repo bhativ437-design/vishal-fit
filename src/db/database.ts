@@ -7,6 +7,13 @@ import type {
   SyncOutboxItem,
 } from '../types/auth';
 import type {
+  BuddyConnection,
+  CommunitySafetyReport,
+  PrivateChallenge,
+  ReferralRecord,
+  SharedArtifact,
+} from '../types/community';
+import type {
   AuditEvent,
   BodyMeasurement,
   CardioLog,
@@ -58,6 +65,11 @@ export class VishalFitDB extends Dexie {
   syncOutbox!: Table<SyncOutboxItem, string>;
   syncConflicts!: Table<SyncConflict, string>;
   privacyConsents!: Table<PrivacyConsentRecord, string>;
+  buddyConnections!: Table<BuddyConnection, string>;
+  privateChallenges!: Table<PrivateChallenge, string>;
+  referralEvents!: Table<ReferralRecord, string>;
+  sharedArtifacts!: Table<SharedArtifact, string>;
+  safetyReports!: Table<CommunitySafetyReport, string>;
   programmes!: Table<Programme, string>;
   programmeWeeks!: Table<ProgrammeWeek, string>;
   workoutTemplates!: Table<WorkoutTemplate, string>;
@@ -267,6 +279,15 @@ export class VishalFitDB extends Dexie {
       syncOutbox: 'id, userId, entityType, entityId, status, idempotencyKey, createdAt',
       syncConflicts: 'id, userId, entityType, entityId, resolved, createdAt',
       privacyConsents: 'id, userId',
+    });
+
+    // Version 7 migration: Phase 7 Community, Accountability, Challenges & Referrals
+    this.version(7).stores({
+      buddyConnections: 'id, ownerUserId, status',
+      privateChallenges: 'id, userId, joined',
+      referralEvents: 'id, referrerUserId, invitedHandle, stage',
+      sharedArtifacts: 'id, ownerUserId, kind, revoked',
+      safetyReports: 'id, reporterUserId, status',
     });
   }
 }

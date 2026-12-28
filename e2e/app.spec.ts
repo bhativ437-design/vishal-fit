@@ -79,7 +79,7 @@ test.describe('VISHAL FIT iPhone 15 Pro Max E2E', () => {
     await expect(page.getByRole('heading', { name: 'Personall Account' })).toBeVisible();
     await page.getByRole('button', { name: 'Close account modal' }).click();
 
-    await page.getByRole('button', { name: /View Privacy Policy/i }).click();
+    await page.getByRole('button', { name: /Privacy Policy & Terms/i }).click();
     await expect(page.getByRole('heading', { name: 'Privacy & Terms (Draft)' })).toBeVisible();
     await page.getByRole('button', { name: 'Close privacy and legal modal' }).click();
 

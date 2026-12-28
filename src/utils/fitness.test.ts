@@ -554,7 +554,7 @@ describe('Personall Fitness Science, Warm-up, Plateau, Navigator & Metrics', () 
     const settingsList = await db.userSettings.toArray();
     expect(settingsList.length).toBeGreaterThanOrEqual(1);
     expect(settingsList[0]?.theme).toBe('dark');
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     await db.close();
   });
 });
@@ -1034,6 +1034,87 @@ describe('Phase 6 — Indian Food Reference & Manual Health Import', () => {
 
     const csvRes = await importManualHealthData('2026-12-29,103.1,8100', db);
     expect(csvRes.importedCount).toBe(1);
+    await db.close();
+  });
+});
+
+describe('Phase 7 — Shareable Cards, Programmes, Buddies, Referrals & Safety', () => {
+  it('excludes sensitive measurements from share cards and strips weights from shared programmes', async () => {
+    const { buildWorkoutShareCard, exportShareableProgrammeJson } = await import('./shareCards');
+    const { SEED_PROGRAMME } = await import('../data/seedData');
+
+    const card = buildWorkoutShareCard({
+      exerciseNames: ['Lat Pulldown', 'Seated Cable Row'],
+      prs: [],
+      completedWorkoutsCount: 5,
+      selection: {
+        includeWorkoutCompleted: true,
+        includeExercises: true,
+        includePersonalRecords: false,
+        includeDuration: false,
+        includeMilestones: true,
+        includeAttendance: true,
+        explicitApproval: true,
+      },
+    });
+    expect(card.excludedNotice).toContain('never included by default');
+    expect(card.lines.join(' ')).not.toContain('104');
+
+    const sharedJson = exportShareableProgrammeJson({
+      programme: SEED_PROGRAMME,
+      weeks: SEED_PROGRAMME_WEEKS,
+      templates: SEED_TEMPLATES,
+      experienceLevelLabel: 'Beginner',
+    });
+    const parsed = JSON.parse(sharedJson);
+    expect(parsed.communityNotice).toContain('Not professionally verified');
+    expect(parsed.templates[0].exercises[0].suggestedWeightKg).toBeNull();
+  });
+
+  it('enforces buddy consent, blocking, safety reporting, artifact revocation & duplicate/self-referral prevention', async () => {
+    const {
+      inviteBuddy,
+      publishSharedArtifact,
+      recordReferralAttribution,
+      reportCommunityAbuse,
+      revokeSharedArtifact,
+      updateBuddyStatus,
+    } = await import('./communityAndReferral');
+
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+
+    const buddy = await inviteBuddy('user-1', 'friend-a', db);
+    expect(buddy.shareLocationAndSchedule).toBe(false);
+    await updateBuddyStatus(buddy.id, 'blocked', db);
+    expect((await db.buddyConnections.get(buddy.id))?.status).toBe('blocked');
+
+    await reportCommunityAbuse('user-1', 'spam-user', 'Spam invite', db);
+    expect(await db.safetyReports.count()).toBe(1);
+
+    const art = await publishSharedArtifact('user-1', 'workout_card', { ok: true }, true, db);
+    expect(await revokeSharedArtifact(art.id, 'other-user', db)).toBe(false);
+    expect(await revokeSharedArtifact(art.id, 'user-1', db)).toBe(true);
+    expect((await db.sharedArtifacts.get(art.id))?.revoked).toBe(true);
+
+    const selfRef = await recordReferralAttribution(
+      { referrerUserId: 'user-1', referralCode: 'PF-USER1', invitedHandle: 'user-1', stage: 'invited' },
+      db
+    );
+    expect(selfRef.ok).toBe(false);
+
+    const okRef = await recordReferralAttribution(
+      { referrerUserId: 'user-1', referralCode: 'PF-USER1', invitedHandle: 'friend@example.com', stage: 'invited' },
+      db
+    );
+    expect(okRef.ok).toBe(true);
+
+    const dupRef = await recordReferralAttribution(
+      { referrerUserId: 'user-1', referralCode: 'PF-USER1', invitedHandle: 'friend@example.com', stage: 'invited' },
+      db
+    );
+    expect(dupRef.ok).toBe(false);
     await db.close();
   });
 });
