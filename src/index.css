@@ -68,6 +68,29 @@
   animation: pfFadeIn var(--pf-motion-base) var(--pf-ease);
 }
 
+.pf-sheet-up {
+  animation: pfSheetUp var(--pf-motion-base) var(--pf-ease);
+}
+
+.pf-set-pop {
+  animation: pfSetPop var(--pf-motion-fast) var(--pf-ease);
+}
+
+.pf-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--vf-surface) 25%,
+    var(--vf-surface-elevated) 50%,
+    var(--vf-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: pfShimmer 1.4s infinite linear;
+}
+
+.font-scale-large {
+  font-size: 112.5%;
+}
+
 @keyframes pfFadeIn {
   from {
     opacity: 0;
@@ -79,8 +102,55 @@
   }
 }
 
+@keyframes pfSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pfSetPop {
+  0% {
+    transform: scale(0.96);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pfShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.reduced-motion .pf-fade-in,
+.reduced-motion .pf-sheet-up,
+.reduced-motion .pf-set-pop,
+.reduced-motion .pf-skeleton,
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pf-fade-in,
+  .pf-sheet-up,
+  .pf-set-pop,
+  .pf-skeleton,
   *,
   *::before,
   *::after {

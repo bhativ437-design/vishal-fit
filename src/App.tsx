@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   BarChart3,
@@ -10,14 +10,34 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
-import { CoachView } from './components/coach/CoachView';
 import { OnboardingModal } from './components/common/OnboardingModal';
 import { HomeView } from './components/home/HomeView';
-import { ProfileView } from './components/profile/ProfileView';
-import { ProgressView } from './components/progress/ProgressView';
-import { WorkoutView } from './components/workout/WorkoutView';
 import { db } from './db/database';
 import { seedDatabaseIfEmpty } from './db/seed';
+
+const WorkoutView = lazy(() =>
+  import('./components/workout/WorkoutView').then((m) => ({ default: m.WorkoutView }))
+);
+const CoachView = lazy(() =>
+  import('./components/coach/CoachView').then((m) => ({ default: m.CoachView }))
+);
+const ProgressView = lazy(() =>
+  import('./components/progress/ProgressView').then((m) => ({ default: m.ProgressView }))
+);
+const ProfileView = lazy(() =>
+  import('./components/profile/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+
+const TabSkeleton: React.FC = () => (
+  <div className="space-y-4 pb-nav-safe pt-2" aria-busy="true" aria-label="Loading view">
+    <div className="h-8 w-44 rounded-xl pf-skeleton" />
+    <div className="h-32 w-full rounded-2xl pf-skeleton" />
+    <div className="grid grid-cols-2 gap-3">
+      <div className="h-24 rounded-2xl pf-skeleton" />
+      <div className="h-24 rounded-2xl pf-skeleton" />
+    </div>
+  </div>
+);
 
 export type TabKey = 'home' | 'workout' | 'coach' | 'progress' | 'profile';
 
@@ -75,7 +95,8 @@ export const App: React.FC = () => {
         window.matchMedia?.('(prefers-color-scheme: dark)').matches);
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.classList.toggle('reduced-motion', Boolean(settings?.reducedMotion));
-  }, [settings?.theme, settings?.reducedMotion]);
+    document.documentElement.classList.toggle('font-scale-large', settings?.fontScale === 'large');
+  }, [settings?.theme, settings?.reducedMotion, settings?.fontScale]);
 
   if (!ready || !profile) {
     return (
@@ -92,7 +113,13 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[var(--vf-bg)] text-[var(--vf-text)]">
-      <main className="max-w-lg mx-auto px-4 pt-safe">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-emerald-500 focus:text-black focus:font-bold focus:text-xs"
+      >
+        Skip to main content
+      </a>
+      <main id="main-content" className="max-w-lg mx-auto px-4 pt-safe">
         {!isOnline && (
           <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 flex items-center gap-2 text-xs text-amber-300">
             <WifiOff className="w-4 h-4 shrink-0" />
@@ -114,30 +141,34 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'home' && (
-          <HomeView
-            onStartWorkout={(tplId) => {
-              setSelectedTemplateId(tplId ?? null);
-              setActiveTab('workout');
-            }}
-            onNavigateTab={(tab, section) => {
-              if (tab === 'profile' && section === 'habits') {
-                setProfileInitialSection('habits');
-              } else {
-                setProfileInitialSection(undefined);
-              }
-              setActiveTab(tab);
-            }}
-          />
-        )}
-        {activeTab === 'workout' && (
-          <WorkoutView selectedTemplateId={selectedTemplateId} />
-        )}
-        {activeTab === 'coach' && <CoachView />}
-        {activeTab === 'progress' && <ProgressView />}
-        {activeTab === 'profile' && (
-          <ProfileView initialSection={profileInitialSection} />
-        )}
+        <Suspense fallback={<TabSkeleton />}>
+          <div key={activeTab} className="pf-fade-in">
+            {activeTab === 'home' && (
+              <HomeView
+                onStartWorkout={(tplId) => {
+                  setSelectedTemplateId(tplId ?? null);
+                  setActiveTab('workout');
+                }}
+                onNavigateTab={(tab, section) => {
+                  if (tab === 'profile' && section === 'habits') {
+                    setProfileInitialSection('habits');
+                  } else {
+                    setProfileInitialSection(undefined);
+                  }
+                  setActiveTab(tab);
+                }}
+              />
+            )}
+            {activeTab === 'workout' && (
+              <WorkoutView selectedTemplateId={selectedTemplateId} />
+            )}
+            {activeTab === 'coach' && <CoachView />}
+            {activeTab === 'progress' && <ProgressView />}
+            {activeTab === 'profile' && (
+              <ProfileView initialSection={profileInitialSection} />
+            )}
+          </div>
+        </Suspense>
       </main>
 
       <nav
@@ -159,6 +190,7 @@ export const App: React.FC = () => {
               <button
                 key={key}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   setProfileInitialSection(undefined);
                   setActiveTab(key);
