@@ -1164,3 +1164,48 @@ describe('Phase 8 — Public Website, Educational Articles & Waitlist Attributio
     expect(removed).toBe(1);
   });
 });
+
+describe('Phase 9 — Privacy-Conscious Analytics & Retention Intelligence', () => {
+  it('blocks private body measurements/photos in analytics and computes 7-day activation', async () => {
+    const { computeAnalyticsSummary, trackSafeEvent } = await import('./analyticsEngine');
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+    await seedDatabaseIfEmpty(db);
+
+    const rejected = await trackSafeEvent(
+      'set_logged',
+      { weightKg: 104 } as unknown as Record<string, number>,
+      db
+    );
+    expect(rejected.recorded).toBe(false);
+
+    const ok = await trackSafeEvent('workout_completed', { mode: 'full' }, db);
+    expect(ok.recorded).toBe(true);
+
+    const summary = computeAnalyticsSummary({
+      events: [
+        {
+          id: 'e1',
+          eventName: 'registration_completed',
+          date: '2026-12-28',
+          createdAt: '2026-12-28T10:00:00Z',
+          updatedAt: '2026-12-28T10:00:00Z',
+        },
+        {
+          id: 'e2',
+          eventName: 'workout_completed',
+          date: '2026-12-30',
+          createdAt: '2026-12-30T10:00:00Z',
+          updatedAt: '2026-12-30T10:00:00Z',
+        },
+      ],
+      feedback: [],
+      syncOutbox: [],
+      integrityIssuesCount: 0,
+    });
+    expect(summary.activatedWithin7Days).toBe(true);
+    expect(summary.sampleSizeEvents).toBe(2);
+    await db.close();
+  });
+});

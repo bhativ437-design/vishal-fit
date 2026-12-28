@@ -10,6 +10,7 @@ import {
   type PassportSectionKey,
 } from '../../utils/fitnessPassport';
 import { runDataIntegrityCheck } from '../../utils/metrics';
+import { FounderAnalyticsView } from '../analytics/FounderAnalyticsView';
 
 const ALL_PASSPORT_SECTIONS: Array<{ key: PassportSectionKey; label: string }> = [
   { key: 'goals', label: 'Goals' },
@@ -256,6 +257,8 @@ export const BetaAndPassportView: React.FC = () => {
         </div>
         {passportStatus && <p className="text-emerald-400">{passportStatus}</p>}
       </div>
+
+      <FounderAnalyticsView />
     </div>
   );
 };
