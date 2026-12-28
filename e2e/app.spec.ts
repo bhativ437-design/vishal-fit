@@ -18,7 +18,7 @@ test.describe('VISHAL FIT iPhone 15 Pro Max E2E', () => {
     await page.getByPlaceholder('e.g. 184').fill('184');
     await page.getByPlaceholder('e.g. 104.5').fill('104');
     await page.getByPlaceholder('e.g. 102').fill('101');
-    await page.getByRole('button', { name: 'Save & Enter VISHAL FIT' }).click();
+    await page.getByRole('button', { name: 'Save & Enter Personall Fitness' }).click();
 
     await expect(page.getByRole('heading', { name: /Vishal/i })).toBeVisible();
 
@@ -51,7 +51,7 @@ test.describe('VISHAL FIT iPhone 15 Pro Max E2E', () => {
 
     // 5. Coach tab (Local Smart Coach + Ask ChatGPT)
     await page.getByRole('button', { name: 'Coach', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Vishal Coach' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Personall Coach' })).toBeVisible();
     await page.getByRole('button', { name: 'I have only 30 minutes' }).click();
     await expect(page.getByText(/Express Mode/i)).toBeVisible();
     await page.getByRole('button', { name: 'Ask ChatGPT' }).click();

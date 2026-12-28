@@ -405,7 +405,7 @@ export const CoachView: React.FC = () => {
         <p className="text-xs uppercase tracking-wider font-semibold text-emerald-400">
           Zero-Cost Intelligence
         </p>
-        <h1 className="text-2xl font-bold tracking-tight">Vishal Coach</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Personall Coach</h1>
       </div>
 
       <div className="grid grid-cols-4 gap-1.5">

@@ -12,11 +12,11 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'],
+      includeAssets: ['favicon.svg', 'logo-dark.svg', 'logo-light.svg', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'],
       manifest: {
-        name: 'VISHAL FIT — Personal Transformation',
-        short_name: 'VISHAL FIT',
-        description: 'Personal offline-first strength, cardio, habit & body transformation tracker for Vishal Bhati.',
+        name: 'Personall Fitness',
+        short_name: 'Personall',
+        description: 'Your fitness. Your pace. Your progress. Adaptive, evidence-informed local-first fitness platform.',
         theme_color: '#0A0D0F',
         background_color: '#0A0D0F',
         display: 'standalone',

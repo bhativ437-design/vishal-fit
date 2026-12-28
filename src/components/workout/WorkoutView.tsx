@@ -6,6 +6,7 @@ import {
   BookOpen,
   Check,
   Clock,
+  Compass,
   Minus,
   Pause,
   Play,
@@ -30,6 +31,7 @@ import type {
   WorkoutTemplate,
 } from '../../types/fitness';
 import type { AdaptationProposal } from '../../utils/adaptationEngine';
+import type { GymNavigatorPlan } from '../../utils/gymNavigator';
 import {
   getDayOfWeekFromStr,
   getKolkataTodayStr,
@@ -48,6 +50,7 @@ import {
 import { AdaptWorkoutModal } from './AdaptWorkoutModal';
 import { CardioCoach } from './CardioCoach';
 import { ExerciseDetailSheet } from './ExerciseDetailSheet';
+import { GymNavigatorModal } from './GymNavigatorModal';
 import { ReplaceExerciseModal } from './ReplaceExerciseModal';
 import { RestTimerBar } from './RestTimerBar';
 
@@ -105,6 +108,7 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
   const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
   const [swapTarget, setSwapTarget] = useState<ExerciseSession | null>(null);
   const [showAdaptModal, setShowAdaptModal] = useState(false);
+  const [showGymNav, setShowGymNav] = useState(false);
   const [postReview, setPostReview] = useState<PostWorkoutReview | null>(null);
   const [sessionElapsedSec, setSessionElapsedSec] = useState(0);
   const [restActivityNote, setRestActivityNote] = useState('');
@@ -157,6 +161,23 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
     if (activeSession.status === 'paused') return;
     const id = window.setInterval(() => setSessionElapsedSec(compute()), 1000);
     return () => window.clearInterval(id);
+  }, [activeSession]);
+
+  // Screen Wake Lock during active workout where supported
+  useEffect(() => {
+    if (!activeSession || activeSession.status !== 'in_progress') return;
+    let lock: WakeLockSentinel | null = null;
+    if ('wakeLock' in navigator) {
+      navigator.wakeLock
+        .request('screen')
+        .then((s) => {
+          lock = s;
+        })
+        .catch(() => {});
+    }
+    return () => {
+      lock?.release().catch(() => {});
+    };
   }, [activeSession]);
 
   const exerciseMap = useMemo(
@@ -730,15 +751,25 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
           onUpdateTimer={setActiveTimer}
         />
 
-        {/* Live Adapt Today's Workout Bar */}
-        <button
-          type="button"
-          onClick={() => setShowAdaptModal(true)}
-          className="w-full min-h-[44px] rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-2"
-        >
-          <Sliders className="w-4 h-4" />
-          <span>Adapt Today&apos;s Workout (Less time, crowded gym, tired...)</span>
-        </button>
+        {/* Live Adapt & Gym Navigator Bar */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAdaptModal(true)}
+            className="min-h-[44px] rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5"
+          >
+            <Sliders className="w-4 h-4" />
+            <span>Adapt Workout</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowGymNav(true)}
+            className="min-h-[44px] rounded-xl border border-[var(--vf-border)] bg-[var(--vf-surface)] text-xs font-semibold flex items-center justify-center gap-1.5"
+          >
+            <Compass className="w-4 h-4 text-emerald-400" />
+            <span>Gym Navigator</span>
+          </button>
+        </div>
 
         {/* Exercises */}
         <div className="space-y-4">
@@ -1190,6 +1221,32 @@ export const WorkoutView: React.FC<Props> = ({ selectedTemplateId }) => {
             preferences={preferences ?? []}
             onApply={applyAdaptationProposal}
             onCancel={() => setShowAdaptModal(false)}
+          />
+        )}
+
+        {showGymNav && (
+          <GymNavigatorModal
+            currentExercises={sessionExerciseSessions}
+            completedSetLogs={sessionSetLogs ?? []}
+            allExercises={exercises ?? []}
+            equipmentList={equipmentList ?? []}
+            preferences={preferences ?? []}
+            onApply={async (plan: GymNavigatorPlan, occupiedIds: string[]) => {
+              const now = new Date().toISOString();
+              await db.transaction('rw', [db.exerciseSessions, db.equipment], async () => {
+                await db.exerciseSessions.bulkPut(
+                  plan.proposedExercises.map((e) => ({ ...e, updatedAt: now }))
+                );
+                for (const id of occupiedIds) {
+                  await db.equipment.update(id, {
+                    status: 'temporarily_occupied',
+                    updatedAt: now,
+                  });
+                }
+              });
+              setShowGymNav(false);
+            }}
+            onCancel={() => setShowGymNav(false)}
           />
         )}
       </div>

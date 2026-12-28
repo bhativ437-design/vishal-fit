@@ -16,6 +16,8 @@ import { db } from '../../db/database';
 import type { ProgressPhoto } from '../../types/fitness';
 import { compressImageFile } from '../../utils/backup';
 import { addDays, getKolkataTodayStr } from '../../utils/date';
+import { computeMuscleBalance } from '../../utils/plateauAndWarmup';
+import { MuscleMapSvg } from '../common/MuscleMapSvg';
 
 type RangeKey = '7d' | '4w' | '3m' | '6m' | 'all' | 'custom';
 type SubTab = 'charts' | 'body' | 'prs' | 'report';
@@ -43,6 +45,17 @@ export const ProgressView: React.FC = () => {
   const habits = useLiveQuery(() => db.dailyHabits.filter((h) => h.active).toArray(), []);
   const habitLogs = useLiveQuery(() => db.habitLogs.toArray(), []);
   const missedLogs = useLiveQuery(() => db.missedWorkoutLogs.toArray(), []);
+  const allExerciseSessions = useLiveQuery(() => db.exerciseSessions.toArray(), []);
+
+  const muscleCoverage = useMemo(
+    () =>
+      computeMuscleBalance(
+        allExerciseSessions ?? [],
+        setLogs ?? [],
+        exercises ?? []
+      ),
+    [allExerciseSessions, setLogs, exercises]
+  );
 
   const [selectedExerciseId, setSelectedExerciseId] = useState('ex-flat-db-press');
 
@@ -398,6 +411,8 @@ export const ProgressView: React.FC = () => {
               />
             </div>
           )}
+
+          <MuscleMapSvg coverage={muscleCoverage} />
 
           <ChartCard
             title="Body Weight & 7-Day Rolling Average (kg)"

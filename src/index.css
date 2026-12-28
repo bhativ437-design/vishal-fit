@@ -12,6 +12,11 @@
     --vf-text-muted: #52606d;
     --vf-accent: #10b981;
     --vf-accent-strong: #059669;
+    --pf-radius-card: 16px;
+    --pf-radius-control: 12px;
+    --pf-motion-fast: 150ms;
+    --pf-motion-base: 220ms;
+    --pf-ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .dark {
@@ -57,6 +62,41 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.pf-fade-in {
+  animation: pfFadeIn var(--pf-motion-base) var(--pf-ease);
+}
+
+@keyframes pfFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-fade-in,
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.reduced-motion .pf-fade-in,
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 @media print {

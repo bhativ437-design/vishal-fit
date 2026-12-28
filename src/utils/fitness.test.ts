@@ -400,3 +400,161 @@ describe('VISHAL FIT 2.0 Engines (Replacement, Adaptation, Coach & ChatGPT)', ()
     expect(bad.ok).toBe(false);
   });
 });
+
+describe('Personall Fitness Science, Warm-up, Plateau, Navigator & Metrics', () => {
+  it('validates scientific evidence sources and claim mappings', async () => {
+    const { EVIDENCE_SOURCES, SCIENTIFIC_CLAIMS } = await import('./science');
+    expect(EVIDENCE_SOURCES.length).toBeGreaterThanOrEqual(5);
+    const sourceIds = new Set(EVIDENCE_SOURCES.map((s) => s.id));
+    for (const src of EVIDENCE_SOURCES) {
+      expect(src.url).toMatch(/^https:\/\//);
+      expect(src.reviewStatus).toBe('Source checked');
+    }
+    for (const claim of SCIENTIFIC_CLAIMS) {
+      expect(claim.sourceIds.length).toBeGreaterThan(0);
+      for (const sid of claim.sourceIds) {
+        expect(sourceIds.has(sid)).toBe(true);
+      }
+    }
+  });
+
+  it('suggests conservative warm-up sets and detects plateaus only after >= 3 comparable sessions', async () => {
+    const { suggestWarmupSets, detectPlateau } = await import('./plateauAndWarmup');
+    const warm = suggestWarmupSets({
+      workingWeightKg: 30,
+      weightMethod: 'machine_stack',
+      muscleAlreadyTrained: false,
+      complexity: 1,
+    });
+    expect(warm.sets).toHaveLength(1);
+    expect(warm.sets[0]!.weightKg).toBe(15);
+
+    const alreadyWarm = suggestWarmupSets({
+      workingWeightKg: 30,
+      weightMethod: 'machine_stack',
+      muscleAlreadyTrained: true,
+      complexity: 1,
+    });
+    expect(alreadyWarm.sets).toHaveLength(0);
+
+    const twoSessions = [
+      makeSet({ id: 'p1', workoutSessionId: 'ws-1', exerciseId: 'ex-lat-pulldown', weightKg: 30, reps: 10, completedAt: '2026-12-28T14:00:00Z' }),
+      makeSet({ id: 'p2', workoutSessionId: 'ws-2', exerciseId: 'ex-lat-pulldown', weightKg: 30, reps: 10, completedAt: '2027-01-04T14:00:00Z' }),
+    ];
+    expect(detectPlateau('ex-lat-pulldown', twoSessions).isPlateau).toBe(false);
+
+    const threeFlat = [
+      ...twoSessions,
+      makeSet({ id: 'p3', workoutSessionId: 'ws-3', exerciseId: 'ex-lat-pulldown', weightKg: 30, reps: 10, completedAt: '2027-01-11T14:00:00Z' }),
+    ];
+    expect(detectPlateau('ex-lat-pulldown', threeFlat).isPlateau).toBe(true);
+  });
+
+  it('reorders free equipment first in Gym Navigator while preserving completed exercises', async () => {
+    const { SEED_EXERCISES } = await import('../data/exercises');
+    const { SEED_EQUIPMENT } = await import('../data/seedData');
+    const { buildGymNavigatorPlan } = await import('./gymNavigator');
+
+    const latEx = SEED_EXERCISES.find((e) => e.id === 'ex-lat-pulldown')!;
+    const rowEx = SEED_EXERCISES.find((e) => e.id === 'ex-seated-cable-row')!;
+    const curlEx = SEED_EXERCISES.find((e) => e.id === 'ex-db-biceps-curl')!;
+
+    const plan = buildGymNavigatorPlan({
+      occupiedEquipmentIds: ['eq-lat-pulldown'],
+      currentExercises: [
+        {
+          id: 'es-done',
+          workoutSessionId: 'ws-1',
+          exerciseId: rowEx.id,
+          exerciseNameSnapshot: rowEx.name,
+          order: 1,
+          targetSets: 3,
+          targetRepsMin: 8,
+          targetRepsMax: 12,
+          suggestedWeightKg: 30,
+          weightMethod: rowEx.weightMethod,
+          skipped: false,
+          createdAt: '2026-12-28T14:00:00Z',
+          updatedAt: '2026-12-28T14:00:00Z',
+        },
+        {
+          id: 'es-blocked',
+          workoutSessionId: 'ws-1',
+          exerciseId: latEx.id,
+          exerciseNameSnapshot: latEx.name,
+          order: 2,
+          targetSets: 3,
+          targetRepsMin: 8,
+          targetRepsMax: 12,
+          suggestedWeightKg: 30,
+          weightMethod: latEx.weightMethod,
+          skipped: false,
+          createdAt: '2026-12-28T14:00:00Z',
+          updatedAt: '2026-12-28T14:00:00Z',
+        },
+        {
+          id: 'es-free',
+          workoutSessionId: 'ws-1',
+          exerciseId: curlEx.id,
+          exerciseNameSnapshot: curlEx.name,
+          order: 3,
+          targetSets: 3,
+          targetRepsMin: 8,
+          targetRepsMax: 12,
+          suggestedWeightKg: 5,
+          weightMethod: curlEx.weightMethod,
+          skipped: false,
+          createdAt: '2026-12-28T14:00:00Z',
+          updatedAt: '2026-12-28T14:00:00Z',
+        },
+      ],
+      completedSetLogs: [makeSet({ exerciseSessionId: 'es-done', exerciseId: rowEx.id, completed: true })],
+      allExercises: SEED_EXERCISES,
+      equipmentList: SEED_EQUIPMENT,
+      preferences: [],
+    });
+
+    expect(plan.proposedExercises[0]!.id).toBe('es-done');
+    expect(plan.proposedExercises[1]!.id).toBe('es-free');
+    expect(plan.reorderedCount).toBe(1);
+  });
+
+  it('computes attendance, waist-to-height ratio, rolling average, and integrity checks', async () => {
+    const {
+      calculateAttendancePct,
+      calculateWaistToHeightRatio,
+      calculateSevenDayRollingAverage,
+      runDataIntegrityCheck,
+    } = await import('./metrics');
+    const { SEED_EXERCISES } = await import('../data/exercises');
+
+    expect(calculateAttendancePct(16, 20)).toBe(80);
+    expect(calculateWaistToHeightRatio(92, 184)).toBe(0.5);
+
+    const rolling = calculateSevenDayRollingAverage([
+      { id: 'm1', date: '2026-12-28', weightKg: 104, createdAt: '2026-12-28T08:00:00Z', updatedAt: '2026-12-28T08:00:00Z' },
+      { id: 'm2', date: '2026-12-29', weightKg: 103, createdAt: '2026-12-29T08:00:00Z', updatedAt: '2026-12-29T08:00:00Z' },
+    ]);
+    expect(rolling[1]!.rollingAvgKg).toBe(103.5);
+
+    const report = runDataIntegrityCheck({
+      sessions: [],
+      setLogs: [makeSet({ exerciseId: SEED_EXERCISES[0]!.id, weightKg: 20 })],
+      exercises: SEED_EXERCISES,
+    });
+    expect(report.issues).toHaveLength(0);
+  });
+
+  it('initializes v5 Dexie schema cleanly and preserves seeded data', async () => {
+    const db = new VishalFitDB();
+    await db.delete();
+    await db.open();
+    await seedDatabaseIfEmpty(db);
+
+    const settingsList = await db.userSettings.toArray();
+    expect(settingsList.length).toBeGreaterThanOrEqual(1);
+    expect(settingsList[0]?.theme).toBe('dark');
+    expect(db.verno).toBe(5);
+    await db.close();
+  });
+});

@@ -1,41 +1,24 @@
-# VISHAL FIT — Personal Fitness & Transformation PWA
+# Personall Fitness (`Personall`)
 
-A local-first, offline-capable Progressive Web App built specifically for **Vishal Bhati** (Hype The Gym, Sector 45, Gurugram, India), optimised for **iPhone 15 Pro Max** in Safari standalone mode.
+> *Your fitness. Your pace. Your progress.*
 
-## Key Features
+An intelligent, local-first, evidence-informed adaptive fitness platform built for **Stage A (Founder Personal Beta)** on iPhone 15 Pro Max, with **Stage B (Investor Showcase Mode)** and **Stage C (Commercial Launch Readiness)** architecture.
 
-- **5-Tab One-Handed Interface:** `Home`, `Workout`, `Progress`, `Habits`, `Profile`.
-- **Preloaded 4-Week Programme (`Month 01 — Foundation & Transformation`):** Dynamic `Asia/Kolkata` scheduling (Mon–Fri training, Sat–Sun rest), Week 1 2-set overrides (preserving calf raises and timed carries), and editable start date.
-- **Workout Session Experience:** Instant set persistence in IndexedDB, automatic restoration of unfinished sessions after app closure, +/- quick weight & rep controls, RIR & form-confidence selectors, exercise reordering, equipment-safe substitutions, and timestamp-based rest timers accurate across backgrounding.
-- **Rule-Based Double Progression:** Recommends smallest available weight increases only after hitting top reps with >= 2 RIR and solid form, never auto-increasing without confirmation and never rewarding training through pain.
-- **Cardio Coach:** Separate Treadmill & Cycling interfaces with guided phases, visual incline profile, and weekly post-workout cardio targets (115 → 125 → 135 → 150 min).
-- **4 Flexible Modes:** Full (60–75m), Compact (45–60m), Express (~30m), Minimum (~20m) without mutating the underlying template.
-- **Habits, 30s Check-In & Missed-Workout Recovery:** Simple daily checklist (no calorie counting), readiness check-in with medical-stop safety warning, and non-judgmental barrier tracking.
-- **Progress Analytics & 4-Week Report:** Recharts visualizations (weight + 7-day rolling average, waist, strength, volume, cardio, habits), local compressed progress photos, PRs, and printable/PDF 4-week report.
-- **Backup, Export & Programme Portability:** Full JSON backup/restore (with duplicate detection), CSV exports, `.ics` Apple Calendar reminder export, and validated JSON programme import.
+## Core Capabilities
+- **5-Tab Mobile Interface:** `Home`, `Workout`, `Coach` (Personall Coach), `Progress` (Insights & Muscle Map), `Profile` (Habits, Equipment, Gym Crowd, Science, Showcase, Backup).
+- **Live Gym Mode:** Instant IndexedDB set logging, screen wake lock, timestamp-based rest timers, Gym Navigator for occupied machines, Live Workout Adaptation, and Interactive Exercise Replacement (12 reasons, 4 scopes).
+- **Personall Coach & Zero-Cost ChatGPT:** Offline deterministic Local Smart Coach + privacy-previewed ChatGPT handoff with Zod-validated JSON modification import and undo.
+- **Personall Science:** Structured `EvidenceSource` and `ScientificClaim` provenance with verified DOIs and explicit limitations.
+- **Data Ownership & Security:** 100% client-side IndexedDB (`Dexie.js` v5 migration preserving all historical data), full JSON/CSV/`.ics` exports, XSS sanitization, and zero paid APIs or tracking.
 
 ## Documentation
-
-- [Scientific Evidence & Validation](EVIDENCE.md)
+- [Brand Guidelines](BRAND_GUIDELINES.md)
+- [Product Overview & Commercial Roadmap](docs/PRODUCT_OVERVIEW.md)
+- [Scientific Evidence](EVIDENCE.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [Database Schema](docs/DATABASE.md)
-- [Sample Programme JSON](docs/programme.sample.json)
-
-## Local Development & Testing
-
-```bash
-npm install
-npm run dev          # Local dev server
-npm test             # Vitest unit & integration tests
-npm run test:e2e     # Playwright mobile viewport E2E tests
-npm run build        # TypeScript strict check + Vite PWA production build
-```
-
-## Installing on iPhone 15 Pro Max (Safari)
-
-1. Open the live HTTPS URL in **Safari** on your iPhone.
-2. Tap the **Share** button in Safari's bottom bar.
-3. Tap **Add to Home Screen** → **Add**.
-4. Launch **VISHAL FIT** from your Home Screen for standalone full-screen mode and offline logging.
-
-> **Important iOS Storage Notice:** iOS Safari may clear website storage if an installed web app is unused for an extended period or if device storage is critically low. Use **Profile → Backup → Export Full JSON Backup** periodically to keep a safe copy in iCloud Drive or Files.
+- [Metric Definitions](docs/METRIC_DEFINITIONS.md)
+- [Security, Threat Model & Privacy](docs/SECURITY_AND_PRIVACY.md)
+- [Known Limitations & Commercial Gaps](docs/KNOWN_LIMITATIONS.md)
+- [Programme JSON Sample](docs/programme.sample.json)
+- [Workout Modification JSON Schema](docs/workout-modification.schema.json)

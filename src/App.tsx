@@ -68,9 +68,14 @@ export const App: React.FC = () => {
   );
 
   useEffect(() => {
-    const theme = settings?.theme ?? 'dark';
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-  }, [settings?.theme]);
+    const pref = settings?.theme ?? 'dark';
+    const isDark =
+      pref === 'dark' ||
+      (pref === 'system' &&
+        window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.classList.toggle('reduced-motion', Boolean(settings?.reducedMotion));
+  }, [settings?.theme, settings?.reducedMotion]);
 
   if (!ready || !profile) {
     return (
@@ -78,7 +83,7 @@ export const App: React.FC = () => {
         <div className="text-center space-y-2">
           <div className="w-10 h-10 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin mx-auto" />
           <p className="text-xs font-semibold tracking-wider uppercase text-emerald-400">
-            Loading VISHAL FIT
+            Loading Personall Fitness
           </p>
         </div>
       </div>

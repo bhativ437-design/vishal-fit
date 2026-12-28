@@ -135,7 +135,13 @@ export interface UserProfile extends BaseEntity {
 }
 
 export interface UserSettings extends BaseEntity {
-  theme: 'dark' | 'light';
+  theme: 'dark' | 'light' | 'system';
+  reducedMotion?: boolean;
+  fontScale?: 'normal' | 'large';
+  dashboardDensity?: 'comfortable' | 'compact';
+  dashboardWidgets?: string[];
+  analyticsOptIn?: boolean;
+  recoveryTrackingEnabled?: boolean;
   weightIncrementDumbbellKg: number;
   weightIncrementBarbellKg: number;
   weightIncrementMachineKg: number;
@@ -512,4 +518,50 @@ export interface ImportedProposal extends BaseEntity {
   rawJson: string;
   status: 'pending' | 'applied' | 'undone' | 'rejected';
   undoSnapshotJson?: string;
+}
+
+export interface ExerciseSetupNote extends BaseEntity {
+  exerciseId: string;
+  equipmentId?: string;
+  machineLabel: string;
+  seatHeight?: string;
+  backrestPosition?: string;
+  handlePosition?: string;
+  gripPreference?: string;
+  footPlacement?: string;
+  benchAngle?: string;
+  cues?: string;
+  photoDataUrl?: string;
+}
+
+export interface MilestoneGoal extends BaseEntity {
+  title: string;
+  category: 'weight' | 'waist' | 'strength' | 'attendance' | 'cardio' | 'habit';
+  targetValue?: number;
+  unit?: string;
+  achieved: boolean;
+  achievedDate?: string;
+  notes?: string;
+}
+
+export interface FounderFeedback extends BaseEntity {
+  screen: string;
+  severity: 'low' | 'medium' | 'high';
+  category: 'bug' | 'ux' | 'suggestion' | 'content' | 'performance';
+  description: string;
+  status: 'open' | 'resolved';
+  appVersion: string;
+}
+
+export interface ProductMetricEvent extends BaseEntity {
+  eventName: string;
+  date: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface AuditEvent extends BaseEntity {
+  entityType: string;
+  entityId: string;
+  action: string;
+  summary: string;
 }

@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <linearGradient id="vf-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#13191E" />
-      <stop offset="100%" stop-color="#0A0D0F" />
+    <linearGradient id="pf-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141A1F" />
+      <stop offset="100%" stop-color="#090C0E" />
     </linearGradient>
-    <linearGradient id="vf-emerald" x1="110" y1="120" x2="402" y2="392" gradientUnits="userSpaceOnUse">
+    <linearGradient id="pf-accent" x1="120" y1="100" x2="392" y2="412" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#34D399" />
       <stop offset="100%" stop-color="#10B981" />
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#vf-bg)" />
-  <rect x="20" y="20" width="472" height="472" rx="96" stroke="#10B981" stroke-opacity="0.22" stroke-width="4" />
-  <path d="M118 156L198 356L278 156" stroke="url(#vf-emerald)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M294 156H394" stroke="#F5F7FA" stroke-width="32" stroke-linecap="round" />
-  <path d="M294 252H372" stroke="#F5F7FA" stroke-width="32" stroke-linecap="round" />
-  <path d="M294 156V356" stroke="#F5F7FA" stroke-width="32" stroke-linecap="round" />
-  <circle cx="386" cy="342" r="18" fill="#34D399" />
+  <rect width="512" height="512" rx="112" fill="url(#pf-bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="96" stroke="#10B981" stroke-opacity="0.25" stroke-width="4" />
+  <!-- Geometric 'P' + double-L adaptive cadence bars -->
+  <path d="M156 372V140H268C322 140 356 172 356 218C356 264 322 296 268 296H156" stroke="#F5F7FA" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M266 372V296" stroke="url(#pf-accent)" stroke-width="28" stroke-linecap="round" />
+  <path d="M326 372V296" stroke="url(#pf-accent)" stroke-width="28" stroke-linecap="round" />
+  <circle cx="268" cy="218" r="22" fill="url(#pf-accent)" />
 </svg>

@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { SEED_ALTERNATIVES, SEED_EXERCISES } from '../data/exercises';
 import type {
+  AuditEvent,
   BodyMeasurement,
   CardioLog,
   ChatGPTConsultation,
@@ -13,12 +14,16 @@ import type {
   ExerciseAlternative,
   ExercisePreference,
   ExerciseSession,
+  ExerciseSetupNote,
   ExerciseSubstitution,
+  FounderFeedback,
   GymCrowdingObservation,
   HabitLog,
   ImportedProposal,
+  MilestoneGoal,
   MissedWorkoutLog,
   PersonalRecord,
+  ProductMetricEvent,
   Programme,
   ProgrammeReport,
   ProgrammeWeek,
@@ -64,6 +69,11 @@ export class VishalFitDB extends Dexie {
   coachConversations!: Table<CoachConversation, string>;
   chatGptConsultations!: Table<ChatGPTConsultation, string>;
   importedProposals!: Table<ImportedProposal, string>;
+  exerciseSetupNotes!: Table<ExerciseSetupNote, string>;
+  milestoneGoals!: Table<MilestoneGoal, string>;
+  founderFeedback!: Table<FounderFeedback, string>;
+  productMetricEvents!: Table<ProductMetricEvent, string>;
+  auditEvents!: Table<AuditEvent, string>;
 
   constructor(name = 'VishalFitDB') {
     super(name);
@@ -184,6 +194,60 @@ export class VishalFitDB extends Dexie {
         }
         for (const alt of SEED_ALTERNATIVES) {
           await tx.table('exerciseAlternatives').put(alt);
+        }
+      });
+
+    // Version 5 migration: Personall Fitness tables (setup notes, milestones, beta feedback, local metrics, audit log)
+    this.version(5)
+      .stores({
+        exerciseSetupNotes: 'id, exerciseId, equipmentId',
+        milestoneGoals: 'id, category, achieved',
+        founderFeedback: 'id, status, createdAt',
+        productMetricEvents: 'id, eventName, date',
+        auditEvents: 'id, entityType, createdAt',
+      })
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString();
+        await tx
+          .table('userSettings')
+          .toCollection()
+          .modify((s: UserSettings) => {
+            if (s.analyticsOptIn === undefined) s.analyticsOptIn = true;
+            if (s.recoveryTrackingEnabled === undefined) s.recoveryTrackingEnabled = true;
+            if (!s.dashboardWidgets) {
+              s.dashboardWidgets = [
+                'today_workout',
+                'metrics_grid',
+                'previous_upcoming',
+                'milestones',
+              ];
+            }
+          });
+
+        const existingMilestones = await tx.table('milestoneGoals').count();
+        if (existingMilestones === 0) {
+          await tx.table('milestoneGoals').bulkPut([
+            {
+              id: 'ms-20-workouts',
+              title: 'Complete first 20 scheduled workouts',
+              category: 'attendance',
+              targetValue: 20,
+              unit: 'workouts',
+              achieved: false,
+              createdAt: now,
+              updatedAt: now,
+            },
+            {
+              id: 'ms-4-weeks',
+              title: 'Maintain 4 weeks of Mon–Fri consistency',
+              category: 'habit',
+              targetValue: 4,
+              unit: 'weeks',
+              achieved: false,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ]);
         }
       });
   }

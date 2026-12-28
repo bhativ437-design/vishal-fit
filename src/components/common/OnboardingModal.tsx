@@ -174,7 +174,7 @@ export const OnboardingModal: React.FC<Props> = ({ profile, onComplete }) => {
             disabled={saving}
             className="w-full min-h-[48px] rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] transition text-black font-bold text-base"
           >
-            {saving ? 'Saving...' : 'Save & Enter VISHAL FIT'}
+            {saving ? 'Saving...' : 'Save & Enter Personall Fitness'}
           </button>
         </form>
       </div>

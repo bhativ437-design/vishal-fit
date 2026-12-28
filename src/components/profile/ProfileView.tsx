@@ -9,6 +9,7 @@ import {
   Dumbbell,
   Moon,
   Plus,
+  Presentation,
   ShieldCheck,
   Smartphone,
   Sun,
@@ -36,7 +37,10 @@ import {
   getDayOfWeekFromStr,
   getKolkataTodayStr,
 } from '../../utils/date';
+import { BetaAndPassportView } from '../feedback/BetaAndPassportView';
 import { HabitsView } from '../habits/HabitsView';
+import { ScienceView } from '../science/ScienceView';
+import { ShowcaseModeModal } from '../showcase/ShowcaseModeModal';
 import { ExerciseDetailSheet } from '../workout/ExerciseDetailSheet';
 
 type ProfileSection =
@@ -45,6 +49,8 @@ type ProfileSection =
   | 'library'
   | 'equipment'
   | 'programmes'
+  | 'science'
+  | 'beta'
   | 'backup'
   | 'ios';
 
@@ -53,6 +59,7 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
 }) => {
   const [section, setSection] = useState<ProfileSection>(initialSection ?? 'general');
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
+  const [showShowcase, setShowShowcase] = useState(false);
   const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | 'All'>('All');
   const [newEqName, setNewEqName] = useState('');
   const [crowdLevel, setCrowdLevel] = useState<1 | 2 | 3 | 4 | 5>(3);
@@ -315,6 +322,8 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
             ['library', 'Exercises'],
             ['equipment', 'Gym & Crowd'],
             ['programmes', 'Programmes'],
+            ['science', 'Science'],
+            ['beta', 'Beta & QA'],
             ['backup', 'Backup'],
             ['ios', 'iPhone PWA'],
           ] as Array<[ProfileSection, string]>
@@ -429,7 +438,7 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
                   activeProgramme?.startDate ?? '2026-12-28',
                   profile.gymName
                 );
-                downloadTextFile('vishal-fit-gym-schedule.ics', ics, 'text/calendar');
+                downloadTextFile('personall-gym-schedule.ics', ics, 'text/calendar');
                 notify('Apple Calendar (.ics) downloaded.');
               }}
               className="w-full min-h-[44px] rounded-xl bg-emerald-500/15 text-emerald-400 font-semibold text-xs flex items-center justify-center gap-2"
@@ -438,8 +447,30 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
               <span>Export Apple Calendar Reminders (.ics)</span>
             </button>
           </div>
+
+          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Presentation className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-sm font-bold">Personall Showcase (Investor Demo)</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowShowcase(true)}
+                className="min-h-[36px] px-3 rounded-lg bg-emerald-500 text-black font-bold text-xs"
+              >
+                Launch Demo
+              </button>
+            </div>
+            <p className="text-xs text-[var(--vf-text-muted)]">
+              Isolated 14-step product walkthrough using clearly labelled demonstration data. Never modifies your real records.
+            </p>
+          </div>
         </div>
       )}
+
+      {section === 'science' && <ScienceView />}
+      {section === 'beta' && <BetaAndPassportView />}
 
       {section === 'habits' && <HabitsView />}
 
@@ -835,6 +866,8 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
           onClose={() => setSelectedExercise(null)}
         />
       )}
+
+      {showShowcase && <ShowcaseModeModal onClose={() => setShowShowcase(false)} />}
     </div>
   );
 };
