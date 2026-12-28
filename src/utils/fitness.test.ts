@@ -1209,3 +1209,21 @@ describe('Phase 9 — Privacy-Conscious Analytics & Retention Intelligence', () 
     await db.close();
   });
 });
+
+describe('Phase 10 — Entitlements & Least-Privilege Admin Access', () => {
+  it('enforces least-privilege role access and inactive trainer/billing gates', async () => {
+    const { DEFAULT_FEATURE_FLAGS, isFeatureAccessible } = await import('./entitlements');
+    const adminFlag = DEFAULT_FEATURE_FLAGS.find((f) => f.key === 'admin_panel')!;
+    const trainerFlag = DEFAULT_FEATURE_FLAGS.find((f) => f.key === 'trainer_portal')!;
+    const premiumFlag = DEFAULT_FEATURE_FLAGS.find((f) => f.key === 'adaptive_deload_and_plateau')!;
+
+    expect(isFeatureAccessible(adminFlag, 'founder')).toBe(true);
+    expect(isFeatureAccessible(adminFlag, 'administrator')).toBe(true);
+    expect(isFeatureAccessible(adminFlag, 'registered_user')).toBe(false);
+    expect(isFeatureAccessible(adminFlag, 'guest')).toBe(false);
+
+    expect(isFeatureAccessible(trainerFlag, 'founder')).toBe(false);
+    expect(isFeatureAccessible(premiumFlag, 'registered_user', false)).toBe(true);
+    expect(isFeatureAccessible(premiumFlag, 'registered_user', true)).toBe(false);
+  });
+});

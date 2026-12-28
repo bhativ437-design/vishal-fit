@@ -47,6 +47,7 @@ import { FounderMigrationModal } from '../auth/FounderMigrationModal';
 import { PrivacyAndLegalModal } from '../auth/PrivacyAndLegalModal';
 import { ProgressiveOnboardingModal } from '../common/ProgressiveOnboardingModal';
 import { GrowthAndCommunityModal } from '../social/GrowthAndCommunityModal';
+import { AdminAndBusinessModal } from '../admin/AdminAndBusinessModal';
 import type { AuthSession } from '../../types/auth';
 import { enterGuestMode, getActiveSession } from '../../utils/authEngine';
 import { getLastSuccessfulSyncAt } from '../../utils/syncEngine';
@@ -73,6 +74,7 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showGuidedOnboarding, setShowGuidedOnboarding] = useState(false);
   const [showGrowthModal, setShowGrowthModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
   const [authSession, setAuthSession] = useState<AuthSession | null>(
     () => getActiveSession() ?? enterGuestMode()
   );
@@ -393,7 +395,7 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
                 Founder Migration
               </button>
             </div>
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowPrivacyModal(true)}
@@ -406,7 +408,14 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
                 onClick={() => setShowGrowthModal(true)}
                 className="text-xs text-emerald-400 font-semibold"
               >
-                Share, Buddies & Referrals →
+                Share & Referrals
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAdminModal(true)}
+                className="text-xs text-emerald-400 font-semibold"
+              >
+                Business & Admin →
               </button>
             </div>
           </div>
@@ -989,6 +998,12 @@ export const ProfileView: React.FC<{ initialSection?: 'general' | 'habits' }> = 
         open={showGrowthModal}
         userId={authSession?.user.id || 'user-local'}
         onClose={() => setShowGrowthModal(false)}
+      />
+
+      <AdminAndBusinessModal
+        open={showAdminModal}
+        userRole={authSession?.user.role || 'guest'}
+        onClose={() => setShowAdminModal(false)}
       />
     </div>
   );
